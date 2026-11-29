@@ -142,15 +142,25 @@ Question: *"Can Meera (6, asthma) play football outside this evening?"*
 - Frontend: pages load on demand and are prefetched; API responses are cached in localStorage, so a revisit shows the last data instantly and refreshes it quietly.
 
 ### D. Testing
-- **190 automated tests:** 172 backend (pytest) + 18 frontend (Vitest). **87% backend line coverage.**
+- **196 automated tests:** 172 backend (pytest) + 24 frontend (Vitest). **87% backend line coverage.**
 - Every test run uses a temporary database and cache, simulated air data and a fake AI and fake internet, so tests are repeatable and never touch real data or keys.
-  ```bash
-  # backend, from the project root with backend/.venv active
-  pytest --cov=backend/app --cov-report=term-missing
-  # frontend
-  cd frontend && npm test
+- All tests live in **one folder** — `tests/` at the repo root (backend) and `frontend/tests/` (frontend):
+
   ```
-- What the backend tests cover (`backend/tests/`):
+  tests/
+  └── backend/              ← 172 pytest tests (25 files + conftest.py)
+  frontend/
+  └── tests/                ← 24 Vitest tests (api + UI components)
+  ```
+
+  ```bash
+  # Backend — from project root
+  pytest tests/backend -v --cov=backend/app --cov-report=term-missing
+
+  # Frontend — from frontend/
+  cd frontend && npx vitest run
+  ```
+- What the backend tests cover (`tests/backend/`):
   - `test_cpcb_aqi.py`, `test_airdata.py`: CPCB breakpoints, sub-indices, 24 h / 8 h averaging.
   - `test_predictions.py`, `test_forecaster.py`: metrics against a baseline, back-test, AQI bands, non-overlapping clean windows, spike detection.
   - `test_family.py`, `test_risk.py`: misspelled conditions ("Astama"), zero outdoor hours, child with asthma, 14-day exposure history, add/remove member (404 when already removed).
@@ -161,7 +171,7 @@ Question: *"Can Meera (6, asthma) play football outside this evening?"*
   - `test_live_data.py`, `test_network_services.py`: parsing of Open-Meteo, the AQI grid, WAQI, IP location, place search, routing and news feeds.
   - `test_endpoints.py`, `test_api.py`, `test_endpoints_actions.py`: main endpoints, chat, route comparison, photo reports, settings, location, habits, devices, campaigns, admin roles, CSV export.
   - `test_security.py`, `test_accessibility.py`, `test_efficiency.py`, `test_indoor.py`, `test_impact.py`, `test_alerts.py`, `test_agents.py`, `test_routes.py`.
-- Frontend tests: `src/api.test.js` (AQI bands, helpers, error messages) and `src/components/ui.test.jsx` (AQI label text, AI/offline tag, error box announced to screen readers).
+- Frontend tests (`frontend/tests/`): `api.test.js` (AQI bands, helpers, fetch error messages) and `ui.test.jsx` (AQI pill label, AI/offline tag, error box announced to screen readers, Panel, Stat, SimTag).
 - **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs Ruff, the backend tests with an 80% coverage minimum, and the frontend tests and build (Node 20) on every push.
 - **Forecast back-test:** the Predictions page shows the model's real error against a "same as now" baseline on the last 14 days of data for your location.
 - `FORCE_SIMULATED=1` runs the app with simulated air data and no internet; `/api/health/ai` shows whether the AI provider is reachable.
@@ -262,7 +272,6 @@ breathesmart-ai/
 │   │       ├── routes.py      # place search, OSRM routes, route exposure
 │   │       ├── vision.py      # photo check for reports
 │   │       └── weather.py     # weather data
-│   ├── tests/                 # pytest suite (conftest.py + 25 test files)
 │   └── requirements.txt       # backend dependencies (minimum versions)
 ├── frontend/
 │   ├── index.html             # splash screen while the app loads
@@ -272,16 +281,25 @@ breathesmart-ai/
 │   │   ├── api.js             # API calls, cache, retry while the server wakes
 │   │   ├── i18n.js            # English, Hindi, Kannada labels
 │   │   ├── App.jsx            # layout, navigation, location detection
+│   │   ├── test-setup.js      # Vitest global setup (jsdom stubs)
 │   │   └── main.jsx
+│   ├── tests/                 # frontend test suite (Vitest + Testing Library)
+│   │   ├── api.test.js        # AQI bands, helpers, fetch error handling (8 tests)
+│   │   └── ui.test.jsx        # UI component rendering and accessibility (16 tests)
 │   ├── package.json
-│   └── vite.config.js         # Vite + PWA + dev proxy to the backend
+│   └── vite.config.js         # Vite + PWA + Vitest config + dev proxy to backend
+├── tests/                     # ALL backend tests in one place
+│   └── backend/               # pytest suite — 172 tests, 25 files
+│       ├── conftest.py        # shared fixtures: temp DB, fake AI, fake HTTP
+│       └── test_*.py
 ├── iot/
 │   ├── esp32_air_sensor/      # ESP32 firmware (PMS5003, MH-Z19B, DHT22)
 │   └── simulator.py           # sends simulated readings for 4 rooms
-├── .github/workflows/ci.yml   # lint + tests + frontend build
+├── .github/workflows/ci.yml   # lint + backend tests (80% cov) + frontend build
+├── conftest.py                # root-level pytest path setup
 ├── netlify.toml               # frontend build and /api proxy to Render
 ├── render.yaml                # backend service on Render
-├── pyproject.toml             # pytest settings
+├── pyproject.toml             # pytest + coverage + ruff settings
 ├── ruff.toml
 ├── pyrightconfig.json
 ├── start.bat                  # Windows: start backend and frontend
