@@ -14,13 +14,15 @@ select = [
     "C4",       # comprehensions
     "RET",      # return statements
     "PIE",      # misc. clean-ups
+    "ANN",      # type hints on every function
 ]
 ignore = [
     "B008",     # FastAPI declares request bodies and form fields as Body(...)/File(...) defaults
+    "ANN401",   # `Any` is allowed for JSON values whose type varies (saved settings, API payloads)
 ]
 
 [lint.per-file-ignores]
-"tests/**" = ["E402"]   # conftest sets environment variables before importing the app
+"tests/**" = ["E402", "ANN"]   # conftest sets environment variables first; test functions need no hints
 
 [format]
 quote-style = "double"

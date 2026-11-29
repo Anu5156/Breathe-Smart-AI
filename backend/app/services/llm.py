@@ -11,10 +11,15 @@ import json
 import re
 import threading
 import time
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
 from ..config import GEMINI_API_KEY, GEMINI_MODEL, GROQ_API_KEY, GROQ_MODEL, GROQ_VISION_MODEL
+
+if TYPE_CHECKING:  # only for type hints; a real import would be circular
+    from .agents import Toolbox
 
 LANG_NAMES = {
     "en": "English",
@@ -38,7 +43,7 @@ class LLMUnavailable(Exception):
 
 
 # ------------------------------------------------------------------ provider selection
-def _configured():
+def _configured() -> list:
     out = []
     if GEMINI_API_KEY:
         out.append("gemini")
@@ -47,35 +52,35 @@ def _configured():
     return out
 
 
-def _active():
+def _active() -> list:
     now = time.time()
     return [p for p in _configured() if _breaker.get(p, (0, ""))[0] < now]
 
 
-def available():
+def available() -> bool:
     """True when at least one AI provider can be used right now."""
     return bool(_active())
 
 
-def provider_name():
+def provider_name() -> str | None:
     """Name of the AI provider in use, or None."""
     a = _active()
     return LABEL[a[0]] if a else None
 
 
-def last_provider():
+def last_provider() -> str:
     """'gemini' / 'groq' for the call that just succeeded in this thread (used as the UI's mode tag)."""
     return getattr(_local, "provider", "gemini")
 
 
-def _trip(p, e):
+def _trip(p: str, e: LLMUnavailable) -> None:
     if getattr(e, "fatal", False):
         _breaker[p] = (time.time() + 900, str(e))
     elif "Could not reach" in str(e):
         _breaker[p] = (time.time() + 120, str(e))
 
 
-def _with_failover(fn_by_provider):
+def _with_failover(fn_by_provider: dict) -> Any:
     errors = []
     for p in _active():
         try:
@@ -94,7 +99,7 @@ def _with_failover(fn_by_provider):
 
 
 # ------------------------------------------------------------------ HTTP helpers
-def _err(provider, status, text):
+def _err(provider: str, status: int, text: str) -> LLMUnavailable:
     try:
         err = json.loads(text).get("error", {})
         msg = err.get("message", "") if isinstance(err, dict) else str(err)
@@ -117,7 +122,7 @@ def _err(provider, status, text):
     return e
 
 
-def _http(provider, url, body, headers, timeout=45):
+def _http(provider: str, url: str, body: dict, headers: dict, timeout: float = 45) -> dict:
     r = None
     for attempt in range(3):
         try:
@@ -145,7 +150,7 @@ def _http(provider, url, body, headers, timeout=45):
 
 
 # ------------------------------------------------------------------ Gemini
-def _gemini(body):
+def _gemini(body: dict) -> dict:
     if "2.5" in GEMINI_MODEL and "flash" in GEMINI_MODEL:
         body.setdefault("generationConfig", {}).setdefault("thinkingConfig", {"thinkingBudget": 0})
     return _http(
@@ -156,7 +161,7 @@ def _gemini(body):
     )
 
 
-def _gemini_text(resp):
+def _gemini_text(resp: dict) -> str:
     try:
         parts = resp["candidates"][0]["content"]["parts"]
     except (KeyError, IndexError):
@@ -164,7 +169,7 @@ def _gemini_text(resp):
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 
 
-def _gemini_generate(prompt, system, temperature, json_mode):
+def _gemini_generate(prompt: str, system: str | None, temperature: float, json_mode: bool) -> str:
     body = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": temperature},
@@ -176,7 +181,14 @@ def _gemini_generate(prompt, system, temperature, json_mode):
     return _gemini_text(_gemini(body))
 
 
-def _gemini_tools(system, history, tools, executor, max_steps, temperature):
+def _gemini_tools(
+    system: str,
+    history: list[dict],
+    tools: list[dict],
+    executor: "Toolbox | Callable",
+    max_steps: int,
+    temperature: float,
+) -> tuple[str, list]:
     contents, calls = list(history), []
     base = {"systemInstruction": {"parts": [{"text": system}]}, "generationConfig": {"temperature": temperature}}
     if tools:
@@ -207,7 +219,7 @@ def _gemini_tools(system, history, tools, executor, max_steps, temperature):
     return _gemini_text(resp).strip(), calls
 
 
-def _gemini_vision(image_bytes, mime, prompt):
+def _gemini_vision(image_bytes: bytes, mime: str, prompt: str) -> dict:
     body = {
         "contents": [
             {
@@ -224,7 +236,9 @@ def _gemini_vision(image_bytes, mime, prompt):
 
 
 # ------------------------------------------------------------------ Groq (OpenAI-compatible)
-def _groq(body):
+def _groq(
+    body: dict,
+) -> dict:
     body.setdefault("model", GROQ_MODEL)
     if "gpt-oss" in body["model"]:
         body.setdefault("reasoning_effort", "low")  # faster answers
@@ -233,14 +247,16 @@ def _groq(body):
     )
 
 
-def _groq_msg(resp):
+def _groq_msg(
+    resp: dict,
+) -> dict:
     try:
         return resp["choices"][0]["message"]
     except (KeyError, IndexError):
         return {}
 
 
-def _groq_generate(prompt, system, temperature, json_mode):
+def _groq_generate(prompt: str, system: str | None, temperature: float, json_mode: bool) -> str:
     msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
     body = {"messages": msgs, "temperature": temperature}
     if json_mode:
@@ -250,7 +266,14 @@ def _groq_generate(prompt, system, temperature, json_mode):
     return (_groq_msg(_groq(body)).get("content") or "").strip()
 
 
-def _groq_tools(system, history, tools, executor, max_steps, temperature):
+def _groq_tools(
+    system: str,
+    history: list,
+    tools: list[dict],
+    executor: "Toolbox | Callable",
+    max_steps: float,
+    temperature: float,
+) -> tuple:
     msgs = [{"role": "system", "content": system}]
     for h in history:  # history arrives in Gemini format
         text = "".join(p.get("text", "") for p in h.get("parts", []))
@@ -294,7 +317,7 @@ def _groq_tools(system, history, tools, executor, max_steps, temperature):
     return (msg.get("content") or "").strip(), calls
 
 
-def _groq_vision(image_bytes, mime, prompt):
+def _groq_vision(image_bytes: bytes, mime: str, prompt: str) -> dict:
     url = f"data:{mime};base64,{base64.b64encode(image_bytes).decode()}"
     body = {
         "model": GROQ_VISION_MODEL,
@@ -314,7 +337,7 @@ def _groq_vision(image_bytes, mime, prompt):
 
 
 # ------------------------------------------------------------------ shared
-def _exec(executor, name, args, calls):
+def _exec(executor: "Toolbox | Callable", name: str, args: dict, calls: list) -> dict:
     try:
         result = executor(name, args)
     except Exception as e:  # tool errors go back to the model so it can recover
@@ -323,7 +346,7 @@ def _exec(executor, name, args, calls):
     return result
 
 
-def parse_json(txt):
+def parse_json(txt: str) -> Any:
     """Parse a model reply as JSON, also when the JSON is wrapped in extra text."""
     try:
         return json.loads(txt)
@@ -339,7 +362,13 @@ def parse_json(txt):
 
 
 # ------------------------------------------------------------------ public API
-def generate(prompt, system=None, temperature=0.4, json_mode=False, schema_hint=None):
+def generate(
+    prompt: str,
+    system: str | None = None,
+    temperature: float = 0.4,
+    json_mode: bool = False,
+    schema_hint: str | None = None,
+) -> Any:
     """Generate text (or JSON) with the first working provider."""
     txt = _with_failover(
         {
@@ -350,7 +379,14 @@ def generate(prompt, system=None, temperature=0.4, json_mode=False, schema_hint=
     return parse_json(txt) if json_mode else txt.strip()
 
 
-def run_tools(system, history, tools, executor, max_steps=4, temperature=0.3):
+def run_tools(
+    system: str,
+    history: list,
+    tools: list[dict],
+    executor: "Toolbox | Callable",
+    max_steps: int = 4,
+    temperature: float = 0.3,
+) -> tuple[str, list]:
     """Function-calling loop. tools: Gemini-style function declarations. Returns (final_text, calls)."""
     return _with_failover(
         {
@@ -360,7 +396,7 @@ def run_tools(system, history, tools, executor, max_steps=4, temperature=0.3):
     )
 
 
-def vision(image_bytes, mime, prompt, json_mode=True):
+def vision(image_bytes: bytes, mime: str, prompt: str, json_mode: bool = True) -> dict:
     """Describe or classify an image with a vision model."""
     return _with_failover(
         {
@@ -370,7 +406,7 @@ def vision(image_bytes, mime, prompt, json_mode=True):
     )
 
 
-def ping():
+def ping() -> dict:
     """Live check of every configured provider (ignores the breaker). Used by /api/health/ai."""
     res = {"ok": False, "providers": {}}
     tests = {

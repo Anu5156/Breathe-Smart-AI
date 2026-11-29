@@ -42,7 +42,7 @@ export default function Planner() {
           </div>
         </Panel>
 
-        <div className="stack" style={{ gap: 18 }}>
+        <div className="stack gap-18">
           <ErrorBox error={plan.error} retry={plan.run} />
           {!plan.data && !plan.loading && <Panel><div className="empty"><h3>No plan yet</h3><p className="mt-s">Set your day on the left, then choose Plan my day.</p></div></Panel>}
           {plan.loading && <Skeleton h={420} />}
@@ -57,7 +57,7 @@ export default function Planner() {
                   <div key={i} className="it" style={{ '--c': CAT[it.category] || 'var(--blue)' }}>
                     <div className="tm">{it.time}</div><div className="dot" />
                     <div><b>{it.title}</b> <span className="chip" style={{ marginLeft: 4 }}>{it.category}</span>
-                      <div className="muted" style={{ fontSize: 14 }}>{it.detail}</div>
+                      <div className="muted text-14">{it.detail}</div>
                       {it.impact && <div className="impact">{it.impact}</div>}
                     </div>
                   </div>
@@ -90,7 +90,7 @@ export default function Planner() {
                   <label className="row" style={{ gap: 10, cursor: 'pointer', flexWrap: 'nowrap' }}>
                     <button className={`icon-btn`} style={{ width: 30, height: 30, background: h.done_today ? 'var(--good)' : 'var(--sunk)', color: '#fff' }}
                             onClick={() => check(h)} aria-pressed={h.done_today} aria-label={h.label}><Check size={16} /></button>
-                    <span><b style={{ fontSize: 14.5 }}>{h.label}</b><div className="faint">+{h.points} pts · {h.co2_kg} kg CO₂ · {h.streak}-day streak</div></span>
+                    <span><b className="text-145">{h.label}</b><div className="faint">+{h.points} pts · {h.co2_kg} kg CO₂ · {h.streak}-day streak</div></span>
                   </label>
                   <div className="week" aria-label="Last 7 days">{h.week.map((on, i) => <i key={i} className={on ? 'on' : ''} />)}</div>
                 </div>
@@ -103,7 +103,7 @@ export default function Planner() {
             <div className="list">
               {car.data.map((c) => (
                 <div key={c.name} className="between">
-                  <span className="row" style={{ gap: 10 }}><Car size={18} /><span><b style={{ fontSize: 14.5 }}>{c.name}</b><div className="faint">{Math.round(c.overlap * 100)}% route overlap · {c.detour_km} km detour · leaves {c.leaves}</div></span></span>
+                  <span className="row" style={{ gap: 10 }}><Car size={18} /><span><b className="text-145">{c.name}</b><div className="faint">{Math.round(c.overlap * 100)}% route overlap · {c.detour_km} km detour · leaves {c.leaves}</div></span></span>
                   <span className="chip ok">−{c.co2_saved_week_kg} kg/wk</span>
                 </div>
               ))}

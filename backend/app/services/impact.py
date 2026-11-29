@@ -59,7 +59,7 @@ KM_PER_L = 15
 TREE_KG_PER_YEAR = 21  # one mature tree absorbs ~21 kg CO2/yr
 
 
-def trip(km, mode, baseline="petrol_car", aqi=150):
+def trip(km: float, mode: str, baseline: str = "petrol_car", aqi: float = 150) -> dict:
     """CO2, cost, time and exposure of a trip compared with a baseline mode."""
     co2 = km * EF_KM.get(mode, 0.1)
     base = km * EF_KM.get(baseline, 0.17)
@@ -78,7 +78,7 @@ def trip(km, mode, baseline="petrol_car", aqi=150):
     }
 
 
-def footprint(p):
+def footprint(p: dict) -> dict:
     """Yearly CO2 footprint by category from the lifestyle profile."""
     car_km = float(p.get("car_km_per_week", 0)) * 52
     vehicle = p.get("vehicle", "petrol_car")
@@ -107,7 +107,7 @@ def footprint(p):
     }
 
 
-def what_if(p, changes):
+def what_if(p: dict, changes: dict) -> dict:
     """changes: wfh_days, switch_to (mode), switch_km_week, kwh_cut_pct, induction, waste_cut_pct, carpool"""
     base = footprint(p)
     q = dict(p)
@@ -163,7 +163,9 @@ def what_if(p, changes):
     }
 
 
-def green_score(checkin_days, habits_total, co2_saved_month, reports_verified, car_km_week):
+def green_score(
+    checkin_days: int, habits_total: int, co2_saved_month: float, reports_verified: int, car_km_week: float
+) -> dict:
     """0-100 score from habits, CO2 saved, verified reports and car use."""
     s = 30
     s += min(25, checkin_days * 1.2)

@@ -11,7 +11,11 @@ export default function Indoor() {
   const size = useApi(`/api/indoor/purifier?volume=${vol}`)
   const hacks = useApi(`/api/indoor/hacks?volume=${vol}`)
   const toast = useToast()
-  useEffect(() => { const id = setInterval(st.reload, 30000); return () => clearInterval(id) }, []) // eslint-disable-line
+  const reloadRooms = st.reload
+  useEffect(() => {
+    const id = setInterval(reloadRooms, 30000) // live sensor readings every 30 s
+    return () => clearInterval(id)
+  }, [reloadRooms])
 
   async function toggle(d, patch) {
     await api(`/api/devices/${d.id}`, { method: 'PATCH', body: patch })
@@ -34,7 +38,7 @@ export default function Indoor() {
                 <div className="between"><b>{r.room}</b><span className={`chip ${r.live ? 'ok' : ''}`}>{r.live ? 'Live sensor' : 'Model'}</span></div>
                 <div className="num" style={{ fontSize: 34, fontWeight: 600, marginTop: 6 }}>{r.pm25}<small className="faint" style={{ fontFamily: 'var(--body)', fontSize: 13 }}> µg/m³ PM2.5</small></div>
                 <div className="faint">{r.band} · {Math.round((r.ratio || 0) * 100)}% of outdoor</div>
-                <div className="row mt-s" style={{ gap: 6 }}>
+                <div className="row mt-s gap-6">
                   {r.co2 != null && <span className="chip">CO₂ {r.co2} ppm</span>}{r.humidity != null && <span className="chip">{r.humidity}% RH</span>}{r.temp != null && <span className="chip">{r.temp}°C</span>}
                 </div>
                 <p className="faint mt-s">Likely source: {r.source_guess?.replace(/_/g, ' ')}</p>
@@ -46,7 +50,7 @@ export default function Indoor() {
           <div className="grid g2 mt">
             <Panel title="Smart window assistant" note={d.window_plan.rule}>
               <div className="between" style={{ marginBottom: 10 }}>
-                <span>Best time to ventilate: <b className="num" style={{ fontSize: 20 }}>{hhmm(d.window_plan.best_hour.time)}</b> <span className="faint">(outdoor PM2.5 ~{d.window_plan.best_hour.outdoor_pm25})</span></span>
+                <span>Best time to ventilate: <b className="num text-20">{hhmm(d.window_plan.best_hour.time)}</b> <span className="faint">(outdoor PM2.5 ~{d.window_plan.best_hour.outdoor_pm25})</span></span>
               </div>
               <div className="hours">
                 {d.window_plan.hours.map((h) => (
@@ -74,8 +78,8 @@ export default function Indoor() {
                 {d.devices.map((dev) => (
                   <div key={dev.id}>
                     <div className="between">
-                      <span className="row" style={{ gap: 8 }}><Fan size={17} /><b>{dev.name}</b><span className={`chip ${dev.state === 'on' ? 'ok' : ''}`}>{dev.state}</span></span>
-                      <div className="row" style={{ gap: 6 }}>
+                      <span className="row gap-8"><Fan size={17} /><b>{dev.name}</b><span className={`chip ${dev.state === 'on' ? 'ok' : ''}`}>{dev.state}</span></span>
+                      <div className="row gap-6">
                         <label className="row faint" style={{ gap: 5 }}><input type="checkbox" checked={!!dev.auto} onChange={(e) => toggle(dev, { auto: e.target.checked ? 1 : 0 })} />Auto</label>
                         <button className="btn sm quiet" onClick={() => toggle(dev, { state: dev.state === 'on' ? 'off' : 'on' })}>Turn {dev.state === 'on' ? 'off' : 'on'}</button>
                       </div>
@@ -97,7 +101,7 @@ export default function Indoor() {
               <label className="field">Room volume: <b>{vol} m³</b> (e.g. 4 × 4 m room, 2.7 m high ≈ 43 m³)
                 <input type="range" min="15" max="150" value={vol} onChange={(e) => setVol(+e.target.value)} /></label>
               {size.data && (
-                <div className="row mt" style={{ gap: 28 }}>
+                <div className="row mt gap-28">
                   <div className="stat"><div className="v">{size.data.cadr_m3h}<small>m³/h</small></div><div className="l">Minimum CADR</div></div>
                   <div className="stat"><div className="v">{size.data.cadr_cfm}<small>CFM</small></div><div className="l">Same in CFM</div></div>
                 </div>
@@ -111,7 +115,7 @@ export default function Indoor() {
       )}
 
       <ErrorBox error={plan.error} retry={plan.run} />
-      {plan.loading && <Skeleton h={220} style={{ marginTop: 18 }} />}
+      {plan.loading && <Skeleton h={220} className="mt-18" />}
       {plan.data && (
         <Panel className="mt" title="7-day indoor improvement plan" note={plan.data.summary} action={<AiTag mode={plan.data.mode} />}>
           <div className="grid g4">
@@ -122,7 +126,7 @@ export default function Indoor() {
               </div>
             ))}
           </div>
-          <p className="mt"><Wind size={16} style={{ verticalAlign: -3 }} /> {plan.data.expected_result}</p>
+          <p className="mt"><Wind size={16} className="icon-inline" /> {plan.data.expected_result}</p>
         </Panel>
       )}
     </>
@@ -132,7 +136,7 @@ export default function Indoor() {
 /** Low-cost hacks, each with the indoor PM2.5 change worked out by the indoor air model. */
 function Hacks({ data, error, retry }) {
   if (error) return <ErrorBox error={error} retry={retry} />
-  if (!data) return <Skeleton h={220} style={{ marginTop: 18 }} />
+  if (!data) return <Skeleton h={220} className="mt-18" />
   const c = data.combined_low_cost
   return (
     <Panel className="mt" title="Indoor air hacks and their effect"
@@ -152,7 +156,7 @@ function Hacks({ data, error, retry }) {
           </div>
         ))}
       </div>
-      <p className="mt"><Lightbulb size={16} style={{ verticalAlign: -3 }} /> {c.titles.join(' + ')} together: indoor PM2.5 about <b>{c.after} µg/m³</b> ({c.drop_pct}% lower than now, from {data.baseline}).</p>
+      <p className="mt"><Lightbulb size={16} className="icon-inline" /> {c.titles.join(' + ')} together: indoor PM2.5 about <b>{c.after} µg/m³</b> ({c.drop_pct}% lower than now, from {data.baseline}).</p>
       <p className="faint mt-s">{data.myth}</p>
       <p className="faint mt-s">{data.method}</p>
     </Panel>

@@ -97,7 +97,7 @@ async def new_report(
 
 
 @router.patch("/api/community/reports/{rid}")
-def review_report(rid: int, body: dict = Body(...)) -> dict:
+def review_report(rid: int, body: dict = Body(...)) -> dict | None:
     """Verify, reject or resolve a report (RWA / municipal review)."""
     status = body.get("status")
     if status not in REPORT_STATUSES:
@@ -149,7 +149,7 @@ def campaigns() -> list[dict]:
 
 
 @router.post("/api/community/campaigns")
-def new_campaign(body: dict = Body(...)) -> dict:
+def new_campaign(body: dict = Body(...)) -> dict | None:
     """Start a campaign."""
     cid = db.execute(
         "INSERT INTO campaigns(title, kind, date, place, volunteers, goal, description) VALUES(?,?,?,?,?,?,?)",
@@ -167,7 +167,7 @@ def new_campaign(body: dict = Body(...)) -> dict:
 
 
 @router.post("/api/community/campaigns/{cid}/join")
-def join(cid: int) -> dict:
+def join(cid: int) -> dict | None:
     """Join a campaign as a volunteer."""
     c = db.one("SELECT * FROM campaigns WHERE id=?", (cid,))
     if not c:

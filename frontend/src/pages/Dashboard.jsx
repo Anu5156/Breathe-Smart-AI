@@ -19,13 +19,13 @@ export default function Dashboard() {
   const cities = useApi('/api/air/cities')
 
   return (
-    <div className="stack" style={{ gap: 18 }}>
+    <div className="stack gap-18">
       {!air ? <Skeleton h={300} style={{ borderRadius: 22 }} /> : <Sky air={air} brief={brief} place={settings?.location?.city} win={win.data} />}
 
       <Panel title="Next 72 hours" note="Each bar is one hour of the ML forecast. Taller and darker means worse air."
              action={fc.data && <span className="faint">Smog risk: <b style={{ color: 'var(--ink)' }}>{fc.data.smog.level}</b></span>}>
         {fc.error && <ErrorBox error={fc.error} retry={fc.reload} />}
-        {fc.loading && !fc.data ? <><p className="faint">Downloading 3 months of air data for this place and training the forecast model…</p><Skeleton h={90} style={{ marginTop: 8 }} /></> : fc.data && <HazeStrip hourly={fc.data.hourly} />}
+        {fc.loading && !fc.data ? <><p className="faint">Downloading 3 months of air data for this place and training the forecast model…</p><Skeleton h={90} className="mt-s" /></> : fc.data && <HazeStrip hourly={fc.data.hourly} />}
       </Panel>
 
       <div className="grid g3">
@@ -62,7 +62,7 @@ export default function Dashboard() {
               {alerts.data.alerts.slice(0, 5).map((a, i) => (
                 <div key={i} className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
                   <AlertTriangle size={16} style={{ marginTop: 3, flex: 'none', color: a.severity === 'critical' ? 'var(--bad)' : a.severity === 'warning' ? 'var(--warn)' : a.severity === 'good' ? 'var(--good)' : 'var(--ink-3)' }} />
-                  <div><b style={{ fontSize: 14 }}>{a.title}</b><div className="faint">{a.body}</div></div>
+                  <div><b className="text-14">{a.title}</b><div className="faint">{a.body}</div></div>
                 </div>
               ))}
             </div>
@@ -95,7 +95,7 @@ export default function Dashboard() {
                 <div key={c.city} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 44px', gap: 10, alignItems: 'center', fontSize: 14 }}>
                   <span>{c.city}</span>
                   <div className="bar"><span style={{ width: `${Math.min(100, c.aqi / 5)}%`, background: c.color }} /></div>
-                  <b className="num" style={{ textAlign: 'right' }}>{c.aqi}</b>
+                  <b className="num text-right">{c.aqi}</b>
                 </div>
               ))}
             </div>
@@ -161,18 +161,18 @@ function Sky({ air, brief, place, win }) {
 
         <div className="meta">
           <div><b>{pm}</b>PM2.5 {air.quick ? 'now' : '24 h avg'} (µg/m³)</div>
-          <div><b><Wind size={16} style={{ verticalAlign: -2 }} /> {w.wind_kmh ?? '—'}</b>Wind (km/h)</div>
+          <div><b><Wind size={16} className="icon-inline-2" /> {w.wind_kmh ?? '—'}</b>Wind (km/h)</div>
           <div><b>{w.temperature ?? '—'}°</b>Temperature</div>
           <div><b>{w.boundary_layer_m ?? '—'}</b>Mixing height (m)</div>
         </div>
       </div>
       <div className="brief">
-        <div className="between"><span className="faint">Today's brief</span><AiTag mode={brief.data?.mode} /></div>
+        <div className="between"><span className="faint">Today’s brief</span><AiTag mode={brief.data?.mode} /></div>
         {brief.loading && !brief.data ? (
-          <div className="mt-s"><p className="faint">Writing a plan for today from the live readings…</p><Skeleton h={120} style={{ marginTop: 8 }} /></div>
+          <div className="mt-s"><p className="faint">Writing a plan for today from the live readings…</p><Skeleton h={120} className="mt-s" /></div>
         ) : brief.data && (
           <>
-            <h3 style={{ marginTop: 6 }}>{brief.data.headline}</h3>
+            <h3 className="mt-6">{brief.data.headline}</h3>
             <p className="muted mt-s">{brief.data.why}</p>
             <ol>{brief.data.actions?.map((a, i) => <li key={i}>{a}</li>)}</ol>
             <Link to="/assistant" className="btn sm mt-s">Ask a follow-up</Link>

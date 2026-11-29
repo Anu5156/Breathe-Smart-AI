@@ -10,9 +10,12 @@ import pickle
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from numpy import ndarray
+from pandas import DataFrame, Series
 from sklearn.ensemble import HistGradientBoostingRegressor, IsolationForest
 from sklearn.inspection import permutation_importance
 
@@ -43,7 +46,7 @@ _lock = threading.Lock()  # one training at a time; parallel requests wait and r
 WIN = 30  # rows of history a single feature row needs (max lag 24 + rolling 24 shifted)
 
 
-def _features(s, wx):
+def _features(s: Series, wx: DataFrame) -> DataFrame:
     """s: target series (pd.Series indexed 0..n), wx: DataFrame of weather + time."""
     f = pd.DataFrame(index=s.index)
     for lag in LAGS:
@@ -58,7 +61,7 @@ def _features(s, wx):
     return f
 
 
-def _calendar(df):
+def _calendar(df: DataFrame) -> dict:
     """Per-row calendar + weather arrays, computed once, so each forecast step is a cheap numpy lookup."""
     h = df["time"].dt.hour.to_numpy()
     cal = {
@@ -71,7 +74,7 @@ def _calendar(df):
     return cal
 
 
-def _row(s, cal, k):
+def _row(s: ndarray, cal: dict, k: int) -> list[float]:
     """One feature row for time k, in the same column order as _features."""
     return [
         *(s[k - lag] for lag in LAGS),
@@ -83,7 +86,7 @@ def _row(s, cal, k):
     ]
 
 
-def _train(df, target, i_now):
+def _train(df: DataFrame, target: str, i_now: float) -> dict:
     """Learns the CHANGE from the last hour (not the level), so it starts from what is happening now and adds
     the expected rise or fall from the time of day, weather and recent trend. Tested on the last 14 days,
     which the model never saw while training."""
@@ -119,7 +122,7 @@ def _train(df, target, i_now):
     model.fit(X.to_numpy(), d)  # refit on everything for forecasting
     resid_sd = float(np.std(pred - yte))
 
-    def pct(a, b):
+    def pct(a: float | None, b: float | None) -> float | None:
         return round(100 * (1 - a / b), 1) if a is not None and b else None
 
     return {
@@ -148,7 +151,12 @@ def _train(df, target, i_now):
     }
 
 
-def _evaluate(model, hist, target, test_idx):
+def _evaluate(
+    model: HistGradientBoostingRegressor,
+    hist: DataFrame,
+    target: str,
+    test_idx: list[float],
+) -> dict:
     """Honest back-test: from many starting points in the unseen test period, forecast 24 h ahead exactly
     as the app does live (each hour feeds the next), then compare with what really happened."""
     cal = _calendar(hist)
@@ -174,7 +182,7 @@ def _evaluate(model, hist, target, test_idx):
             }
         )
 
-    def m(v):
+    def m(v: list[float]) -> float | None:
         return round(float(np.mean(v)), 1) if v else None
 
     return {
@@ -187,7 +195,7 @@ def _evaluate(model, hist, target, test_idx):
     }
 
 
-def _model_for(lat, lon, target):
+def _model_for(lat: float, lon: float, target: str) -> tuple:
     df, meta = airdata.get_series(lat, lon)
     key = (*airdata.area(lat, lon), target, meta["fetched_at"])
     if key not in _models:
@@ -202,11 +210,11 @@ def _model_for(lat, lon, target):
     return _models[key], df, meta
 
 
-def _fdisk(lat, lon):
+def _fdisk(lat: float, lon: float) -> Path:
     return airdata.CACHE_DIR / f"forecast_{airdata.area(lat, lon)[0]}_{airdata.area(lat, lon)[1]}.pkl"
 
 
-def forecast(lat, lon, hours=72):
+def forecast(lat: float, lon: float, hours: float = 72) -> dict:
     """72-hour PM2.5/PM10/AQI forecast with range, back-test metrics and smog probability."""
     _, meta = airdata.get_series(lat, lon)
     fkey = (*airdata.area(lat, lon), meta["fetched_at"], MODEL_VERSION)
@@ -236,7 +244,7 @@ def forecast(lat, lon, hours=72):
 _lock_f = threading.Lock()
 
 
-def _forecast(lat, lon, hours=72):
+def _forecast(lat: float, lon: float, hours: float = 72) -> dict:
     out = {}
     meta: dict = {}
     for target in ["pm2_5", "pm10"]:
@@ -314,12 +322,12 @@ def _forecast(lat, lon, hours=72):
     }
 
 
-def _models_resid(lat, lon):
+def _models_resid(lat: float, lon: float) -> float:
     m, _, _ = _model_for(lat, lon, "pm2_5")
     return m["resid_sd"]
 
 
-def _num(v):
+def _num(v: float | None) -> float | None:
     try:
         f = float(v)
         return None if math.isnan(f) else round(f, 1)
@@ -327,7 +335,7 @@ def _num(v):
         return None
 
 
-def _daily(hourly):
+def _daily(hourly: list[dict]) -> list[dict]:
     df = pd.DataFrame(hourly)
     df["date"] = pd.to_datetime(df["time"]).dt.date
     res = []
@@ -348,11 +356,11 @@ def _daily(hourly):
     return res
 
 
-def _norm_cdf(x):
+def _norm_cdf(x: float) -> float:
     return 0.5 * (1 + math.erf(x / math.sqrt(2)))
 
 
-def smog_probability(hourly, resid_sd, horizon=48):
+def smog_probability(hourly: list[dict], resid_sd: float, horizon: int = 48) -> dict:
     """P(a 3-hour run above threshold in the next 48 h), per CPCB 'Very poor' (PM2.5>120) and 'Severe' (>250)."""
     res = {}
     for label, thr in [("very_poor", 120), ("severe", 250)]:
@@ -372,7 +380,9 @@ def smog_probability(hourly, resid_sd, horizon=48):
     return res
 
 
-def clean_windows(lat, lon, duration=2, start_hour=6, end_hour=21, hours=36):
+def clean_windows(
+    lat: float, lon: float, duration: int = 2, start_hour: int = 6, end_hour: int = 21, hours: float = 36
+) -> dict:
     """Cleanest and worst windows of `duration` hours between `start_hour` and `end_hour`."""
     fc = forecast(lat, lon)["hourly"][:hours]
     best = []
@@ -406,7 +416,7 @@ def clean_windows(lat, lon, duration=2, start_hour=6, end_hour=21, hours=36):
 _anom: dict = {}
 
 
-def anomalies(lat, lon, days=21):
+def anomalies(lat: float, lon: float, days: int = 21) -> dict:
     """Pollution spikes in the last `days` days (Isolation Forest + rolling 24 h z-score)."""
     _, meta = airdata.get_series(lat, lon)
     akey = (*airdata.area(lat, lon), meta["fetched_at"], days)
@@ -416,7 +426,7 @@ def anomalies(lat, lon, days=21):
     return _anom[akey]
 
 
-def _anomalies(lat, lon, days=21):
+def _anomalies(lat: float, lon: float, days: int = 21) -> dict:
     df, meta = airdata.get_series(lat, lon)
     i = airdata.now_index(df)
     h = df.loc[max(0, i - days * 24) : i].copy().reset_index(drop=True)
@@ -447,7 +457,7 @@ def _anomalies(lat, lon, days=21):
     }
 
 
-def scenario(lat, lon, traffic_pct=0, burning_pct=0, wind_boost=0):
+def scenario(lat: float, lon: float, traffic_pct: float = 0, burning_pct: float = 0, wind_boost: float = 0) -> dict:
     """What-if: rescale emissions-driven part of the forecast and re-run the wind response."""
     fc = forecast(lat, lon)["hourly"][:72]
     out = []

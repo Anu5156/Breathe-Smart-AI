@@ -3,7 +3,7 @@
 import logging
 import threading
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
@@ -55,7 +55,7 @@ def _warm_up() -> None:
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(_: FastAPI) -> AsyncIterator:
     """Create the database, start the background warm-up, and re-forecast after every data refresh."""
     db.init()
     threading.Thread(target=_warm_up, daemon=True).start()
@@ -69,7 +69,7 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
 @app.middleware("http")
-async def timing(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+async def timing(request: Request, call_next: Callable) -> Response:
     """Adds the response time as a header and logs requests slower than one second."""
     t0 = time.perf_counter()
     response = await call_next(request)

@@ -81,7 +81,7 @@ SAMPLE_MEMBERS = {
 }
 
 
-def conditions_of(text):
+def conditions_of(text: str) -> list:
     """Air-relevant conditions found in free text ('Astama', 'BP' and 'lungs' are understood)."""
     import re
 
@@ -89,7 +89,7 @@ def conditions_of(text):
     return [k for k, pat in CONDITION_WORDS.items() if re.search(pat, t)]
 
 
-def member_risk(m, aqi, day_aqi=None, peak_aqi=None):
+def member_risk(m: dict, aqi: float, day_aqi: float | None = None, peak_aqi: float | None = None) -> dict:
     """Risk for one person.
 
     aqi      : air right now (decides "is it OK to go out now")
@@ -151,7 +151,7 @@ def member_risk(m, aqi, day_aqi=None, peak_aqi=None):
     }
 
 
-def _today(lat, lon):
+def _today(lat: float, lon: float) -> tuple:
     """Average and worst daytime (7:00-20:00) AQI for today, from the hourly data + forecast."""
     import pandas as pd
 
@@ -167,7 +167,7 @@ def _today(lat, lon):
     return None, None
 
 
-def family_risk(lat, lon):
+def family_risk(lat: float, lon: float) -> dict:
     """Risk score, reasons and advice for every family member at today's air."""
     cur = airdata.now(lat, lon)
     aqi = cur["aqi"] or 0

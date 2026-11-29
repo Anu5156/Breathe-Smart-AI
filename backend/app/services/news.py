@@ -96,7 +96,7 @@ QUERY = (
 )
 
 
-def relevant(title):
+def relevant(title: str) -> bool:
     """True when a headline is about weather or air quality."""
     return bool(TOPIC.search(title)) and not OFF_TOPIC.search(title)
 
@@ -105,7 +105,7 @@ _cache: dict = {}
 CACHE_SECONDS = 30 * 60
 
 
-def _rss(url, timeout=8):
+def _rss(url: str, timeout: float = 8) -> list[dict]:
     r = httpx.get(url, headers=UA, timeout=timeout, follow_redirects=True)
     r.raise_for_status()
     root = ET.fromstring(r.content)
@@ -125,7 +125,7 @@ def _rss(url, timeout=8):
     return out
 
 
-def _bing(q):
+def _bing(q: str) -> list[dict]:
     """Bing News RSS: a second news aggregator, used in case Google News is slow or blocked on the network."""
     from urllib.parse import parse_qs, urlparse
 
@@ -156,18 +156,18 @@ def _bing(q):
     return out
 
 
-def _plain(s):
+def _plain(s: str) -> str:
     s = re.sub(r"<[^>]+>", " ", html.unescape(s))
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _google(q):
+def _google(q: str) -> list[dict]:
     url = "https://news.google.com/rss/search"
     params = {"q": f"{q} when:7d", "hl": "en-IN", "gl": "IN", "ceid": "IN:en"}
     return _rss(str(httpx.URL(url, params=params)))
 
 
-def _when(d):
+def _when(d: str) -> datetime:
     try:
         t = parsedate_to_datetime(d)
         return t if t.tzinfo else t.replace(tzinfo=UTC)
@@ -175,7 +175,7 @@ def _when(d):
         return datetime(1970, 1, 1, tzinfo=UTC)
 
 
-def _paper_of(item):
+def _paper_of(item: dict) -> str | None:
     """Name the newspaper from the feed's <source> tag or the link's domain."""
     hay = f"{item.get('source_url', '')} {item.get('link', '')}".lower()
     for name, dom in sorted((PAPERS | MORE_KNOWN).items(), key=lambda kv: -len(kv[1])):
@@ -188,7 +188,7 @@ def _paper_of(item):
     return s or None
 
 
-def _clean_title(t, paper):
+def _clean_title(t: str, paper: str | None) -> str:
     # Google News titles end with " - The Hindu"; strip that tail, but leave other dashes alone
     m = re.match(r"^(.*\S)\s+-\s+([^-]{2,60})$", t)
     if m and (len(m.group(2).split()) <= 6):
@@ -199,7 +199,7 @@ def _clean_title(t, paper):
 _COORDS = re.compile(r"^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$")
 
 
-def place():
+def place() -> tuple:
     """City and state names for the saved location (never raw coordinates)."""
     loc = db.location()
     p = loc.get("place") or {}
@@ -220,7 +220,7 @@ def place():
     return city, state
 
 
-def collect(city, state):
+def collect(city: str, state: None) -> tuple:
     """Fetch headlines from all papers and feeds in parallel."""
     jobs = {}
     with ThreadPoolExecutor(24) as ex:
@@ -261,7 +261,7 @@ def collect(city, state):
     return found, ok, len(jobs)
 
 
-def rank(rows, city, state, limit=14):
+def rank(rows: list, city: str, state: str | None, limit: int = 14) -> list:
     """Keep relevant, recent, de-duplicated stories, local first."""
     seen, out = set(), []
     for r in rows:
@@ -301,7 +301,7 @@ def rank(rows, city, state, limit=14):
     return final
 
 
-def _offline_note(x):
+def _offline_note(x: dict) -> str:
     d = x["desc"]
     if d and d.lower()[:40] != x["title"].lower()[:40]:
         words = d.split()
@@ -309,7 +309,7 @@ def _offline_note(x):
     return ""
 
 
-def summarise(items, city, lang="English"):
+def summarise(items: list, city: str, lang: str = "English") -> tuple:
     """One LLM call: relevance check + overall brief + a one-line note per story. Falls back to the papers' blurbs."""
     if not items or not llm.available():
         return None, None, None
@@ -343,12 +343,12 @@ def summarise(items, city, lang="English"):
         return None, None, None
 
 
-def clear_cache():
+def clear_cache() -> None:
     """Forget cached news so the next request fetches fresh stories."""
     _cache.clear()
 
 
-def news(lang="English"):
+def news(lang: str = "English") -> dict:
     """Weather and air news for the user's place, with short notes (cached 30 minutes)."""
     city, state = place()
     key = (city, state, lang)

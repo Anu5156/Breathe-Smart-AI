@@ -141,8 +141,11 @@ Question: *"Can Meera (6, asthma) play football outside this evening?"*
 ### A. Code Quality
 - Clear layers: React pages (`frontend/src/pages`) → API routers, one per area (`backend/app/routers/`) → logic, one module per feature (`backend/app/services/`) → SQLite helpers (`backend/app/db.py`). `main.py` only builds the app (middleware, start-up warm-up, routers).
 - Shared helpers in one place (`backend/app/core.py`): current location, points ledger, instant-then-AI answers.
-- Every endpoint and public function has a docstring; endpoints have return types; named constants instead of magic numbers.
-- One lint and format setup (`ruff.toml`): pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, comprehensions and return checks, plus `ruff format`. CI fails on any lint or format error.
+- Every endpoint and public function has a docstring; every backend function has type hints (checked by Ruff's `ANN` rules, and 0 errors in Pyright); named constants instead of magic numbers.
+- Backend lint and format (`ruff.toml`): pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, comprehensions, return checks and type hints, plus `ruff format`.
+- Frontend lint (`frontend/eslint.config.js`): ESLint recommended, React and React Hooks rules, with no blanket `eslint-disable` comments (the two deliberate exceptions name the rule and explain why).
+- Repeated inline styles replaced by named CSS classes in `frontend/src/styles.css`; inline styles remain only for values computed from data (colours, widths).
+- CI fails on any lint, format or test error, backend or frontend.
 - Logging through Python's `logging` module; errors are chained (`raise ... from e`); SQL column names in dynamic statements come only from fixed lists.
 
 ### B. Security
@@ -191,7 +194,7 @@ Question: *"Can Meera (6, asthma) play football outside this evening?"*
   - `test_indoor_hacks.py`: each hack's effect matches the indoor model, sealing alone flagged when it traps cooking smoke, photo extension whitelist, role validation, 404s.
   - `test_security.py`, `test_accessibility.py`, `test_efficiency.py`, `test_indoor.py`, `test_impact.py`, `test_alerts.py`, `test_agents.py`, `test_routes.py`.
 - Frontend tests (`frontend/tests/`): `api.test.js` (AQI bands, helpers, fetch error messages), `ui.test.jsx` (AQI pill label, AI/offline tag, error box announced to screen readers, Panel, Stat, SimTag) and `useApi.test.jsx` (data loads under React StrictMode).
-- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs Ruff lint and format checks, the backend tests with an 80% coverage minimum, and the frontend tests and build (Node 20) on every push.
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs Ruff lint and format checks, the backend tests with an 80% coverage minimum, and the frontend ESLint, tests and build (Node 20) on every push.
 - **Forecast back-test:** the Predictions page shows the model's real error against a "same as now" baseline on the last 14 days of data for your location.
 - `FORCE_SIMULATED=1` runs the app with simulated air data and no internet; `/api/health/ai` shows whether the AI provider is reachable.
 
@@ -317,6 +320,7 @@ breathesmart-ai/
 │   │   ├── api.test.js        # AQI bands, helpers, fetch error handling (8 tests)
 │   │   ├── ui.test.jsx        # UI component rendering and accessibility (16 tests)
 │   │   └── useApi.test.jsx    # data hook works under React StrictMode (1 test)
+│   ├── eslint.config.js       # ESLint rules (React + Hooks)
 │   ├── package.json
 │   └── vite.config.js         # Vite + PWA + Vitest config + dev proxy to backend
 ├── tests/                     # ALL backend tests in one place
@@ -326,12 +330,12 @@ breathesmart-ai/
 ├── iot/
 │   ├── esp32_air_sensor/      # ESP32 firmware (PMS5003, MH-Z19B, DHT22)
 │   └── simulator.py           # sends simulated readings for 4 rooms
-├── .github/workflows/ci.yml   # lint + format check, backend tests (80% cov), frontend tests + build
+├── .github/workflows/ci.yml   # lint + format checks, backend tests (80% cov), frontend lint, tests + build
 ├── conftest.py                # root-level pytest path setup
 ├── netlify.toml               # frontend build and /api proxy to Render
 ├── render.yaml                # backend service on Render
 ├── pyproject.toml             # project info, pytest + coverage settings
-├── ruff.toml                  # lint + format rules
+├── ruff.toml                  # backend lint + format rules (incl. type hints)
 ├── pyrightconfig.json
 ├── start.bat                  # Windows: start backend and frontend
 └── start.sh                   # Linux/macOS: start backend and frontend

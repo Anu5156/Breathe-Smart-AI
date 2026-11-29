@@ -77,19 +77,19 @@ export default function Impact() {
       <div className="grid g3 mt">
         <Panel title="Challenges">
           {!ch.data ? <Skeleton h={200} /> : <div className="list">{ch.data.map((c) => (
-            <div key={c.title}><div className="between"><b style={{ fontSize: 14.5 }}>{c.title}</b><span className="faint">{c.period} · +{c.reward}</span></div>
+            <div key={c.title}><div className="between"><b className="text-145">{c.title}</b><span className="faint">{c.period} · +{c.reward}</span></div>
               <div className="bar mt-s"><span style={{ width: `${Math.min(100, (c.progress / c.goal) * 100)}%` }} /></div>
               <div className="faint mt-s">{c.progress}/{c.goal} {c.unit}</div></div>))}</div>}
         </Panel>
         <Panel title="Badges" note="Select an earned badge to print its certificate">
-          {!s ? <Skeleton h={200} /> : <div className="grid g2" style={{ gap: 8 }}>{s.badges.map((b) => (
+          {!s ? <Skeleton h={200} /> : <div className="grid g2 gap-8">{s.badges.map((b) => (
             <button key={b.key} className={`badge ${b.earned ? '' : 'off'}`} style={{ border: 0, textAlign: 'left', cursor: b.earned ? 'pointer' : 'default' }}
-                    onClick={() => b.earned && certificate(b)} title={b.rule}><span className="ic"><Award size={18} /></span><span><b style={{ fontSize: 13.5 }}>{b.name}</b><div className="faint" style={{ fontSize: 12 }}>{b.rule}</div></span></button>))}</div>}
+                    onClick={() => b.earned && certificate(b)} title={b.rule}><span className="ic"><Award size={18} /></span><span><b className="text-135">{b.name}</b><div className="faint" style={{ fontSize: 12 }}>{b.rule}</div></span></button>))}</div>}
         </Panel>
         <Panel title="Family leaderboard" action={<AiTag mode={coach.data?.mode} />}>
           {!s ? <Skeleton h={200} /> : <div className="list">{s.family.map((f, i) => (
             <div key={f.name} className="between"><span><b className="num">{i + 1}</b>&nbsp; {f.name}</span><b className="num">{f.points}</b></div>))}</div>}
-          {coach.data && <div className="panel sunk mt"><b style={{ fontSize: 14 }}>Coach</b><p style={{ fontSize: 14 }} className="mt-s">{coach.data.review} Try: {coach.data.new_habit} Stretch: {coach.data.stretch_goal}</p></div>}
+          {coach.data && <div className="panel sunk mt"><b className="text-14">Coach</b><p className="text-14 mt-s">{coach.data.review} Try: {coach.data.new_habit} Stretch: {coach.data.stretch_goal}</p></div>}
         </Panel>
       </div>
 
@@ -106,7 +106,7 @@ export default function Impact() {
         </Panel>
         <Panel title="Recent actions">
           {!s ? <Skeleton h={220} /> : <div className="list" style={{ maxHeight: 240, overflowY: 'auto' }}>{s.ledger.map((l) => (
-            <div key={l.id} className="between"><span style={{ fontSize: 14 }}>{l.action}<div className="faint">{l.who} · {l.created_at.slice(0, 10)}</div></span><span className={`chip ${l.points >= 0 ? 'ok' : 'bad'}`}>{l.points >= 0 ? '+' : ''}{l.points}</span></div>))}</div>}
+            <div key={l.id} className="between"><span className="text-14">{l.action}<div className="faint">{l.who} · {l.created_at.slice(0, 10)}</div></span><span className={`chip ${l.points >= 0 ? 'ok' : 'bad'}`}>{l.points >= 0 ? '+' : ''}{l.points}</span></div>))}</div>}
         </Panel>
       </div>
     </>
@@ -161,7 +161,7 @@ function WhatIf() {
             <div className="stat"><div className="v" style={{ color: 'var(--good)' }}>−{res.saved_kg}<small>kg CO₂/yr</small></div><div className="l">{res.saved_pct}% of your footprint</div></div>
             <div className="stat"><div className="v">₹{res.money_saved_inr.toLocaleString('en-IN')}</div><div className="l">Fuel saved a year</div></div>
             <div className="stat"><div className="v">{res.car_km_avoided.toLocaleString('en-IN')}</div><div className="l">Car-km avoided</div></div>
-            <div className="stat"><div className="v">{res.trees_equivalent}</div><div className="l">Trees' worth of CO₂</div></div>
+            <div className="stat"><div className="v">{res.trees_equivalent}</div><div className="l">Trees’ worth of CO₂</div></div>
           </div>
           <p className="faint mt-s">{res.notes.join(' · ')}</p>
         </div>

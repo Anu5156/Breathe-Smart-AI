@@ -7,8 +7,6 @@ import { useApp } from '../App'
 import { dayName, hhmm, useApi } from '../api'
 import { ErrorBox, PageHead, Panel, SimTag, Skeleton } from '../components/ui'
 
-const MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY
-
 export function WeatherIcon({ icon, day = 1, size = 22, ...rest }) {
   const I = { clear: day ? Sun : Moon, partly: day ? CloudSun : CloudMoon, cloudy: Cloud, fog: CloudFog, drizzle: CloudDrizzle,
     rain: CloudRain, snow: CloudSnow, storm: CloudLightning }[icon] || Cloud
@@ -17,22 +15,12 @@ export function WeatherIcon({ icon, day = 1, size = 22, ...rest }) {
   return <I size={size} color={color} aria-hidden="true" {...rest} />
 }
 
-/**
- * Map of the place. Works with no API key: OpenStreetMap streets (CARTO tiles) through Leaflet.
- * If VITE_GOOGLE_MAPS_KEY is set in frontend/.env, the official Google Maps Embed API is used instead.
- */
-export function GoogleMap({ lat, lon, zoom = 14, height = 360, title = 'Map of your location', aqi, color }) {
+/** Map of the place with no API key: OpenStreetMap streets or Esri satellite imagery through Leaflet. */
+export function LocationMap({ lat, lon, zoom = 14, height = 360, title = 'Map of your location', aqi, color }) {
   const [base, setBase] = useState('satellite')
   const gmaps = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`
-  if (MAPS_KEY) {
-    return (
-      <iframe title={title} src={`https://www.google.com/maps/embed/v1/place?key=${MAPS_KEY}&q=${lat},${lon}&zoom=${zoom}`}
-              width="100%" height={height} loading="lazy" referrerPolicy="no-referrer-when-downgrade"
-              style={{ border: 0, borderRadius: 14, display: 'block' }} allowFullScreen />
-    )
-  }
   return (
-    <div style={{ position: 'relative' }}>
+    <div className="relative">
       <MapContainer key={`${lat},${lon}`} center={[lat, lon]} zoom={zoom} scrollWheelZoom={false}
                     style={{ height, borderRadius: 14 }} aria-label={title}>
         <BaseLayers kind={base} />
@@ -94,7 +82,7 @@ export default function Weather() {
           </section>
         )}
         <Panel title="Map" note={loc ? `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}` : ''} style={{ padding: 12 }}>
-          {loc ? <GoogleMap lat={loc.lat} lon={loc.lon} aqi={air?.aqi} color={air?.band?.color} /> : <Skeleton h={360} />}
+          {loc ? <LocationMap lat={loc.lat} lon={loc.lon} aqi={air?.aqi} color={air?.band?.color} /> : <Skeleton h={360} />}
         </Panel>
       </div>
 
@@ -122,7 +110,7 @@ export default function Weather() {
                 return (
                   <div key={x.date} className="wx-day">
                     <b>{i === 0 ? 'Today' : dayName(x.date)}</b>
-                    <span className="row" style={{ gap: 6 }}><WeatherIcon icon={x.icon} size={22} /><span className="faint hide-sm">{x.desc}</span></span>
+                    <span className="row gap-6"><WeatherIcon icon={x.icon} size={22} /><span className="faint hide-sm">{x.desc}</span></span>
                     <span className={`wx-rain ${x.rain_pct >= 50 ? 'hi' : ''}`}><Droplets size={11} />{x.rain_pct ?? 0}%</span>
                     <span className="num faint">{t1(x.min)}°</span>
                     <div className="wx-range" aria-hidden="true"><span style={{ left: `${((x.min - lo) / (hi - lo || 1)) * 100}%`, right: `${100 - ((x.max - lo) / (hi - lo || 1)) * 100}%` }} /></div>
@@ -134,7 +122,7 @@ export default function Weather() {
           )}
         </Panel>
 
-        <div className="stack" style={{ gap: 18 }}>
+        <div className="stack gap-18">
           <Panel title="Weather and your air" note="Weather decides whether smog builds up or clears">
             {!d ? <Skeleton h={120} /> : <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 6 }}>{d.air_impact.map((n) => <li key={n}>{n}</li>)}</ul>}
           </Panel>
@@ -144,7 +132,7 @@ export default function Weather() {
               <Tile icon={<Droplets size={18} />} label="Humidity" value={`${t1(c.humidity)}%`} note={c.humidity >= 80 ? 'Very humid' : c.humidity <= 30 ? 'Dry' : 'Comfortable'} />
               <Tile icon={<Sun size={18} />} label="UV index" value={today?.uv != null ? Math.round(today.uv) : '—'} note={`${uvLabel(today?.uv)} today`} />
               <Tile icon={<Umbrella size={18} />} label="Rain today" value={`${today?.rain_pct ?? 0}%`} note={`${today?.rain_mm ?? 0} mm expected`} />
-              <Tile icon={<Sunrise size={18} />} label="Sunrise" value={hhmm(today?.sunrise)} note={<><Sunset size={13} style={{ verticalAlign: -2 }} /> Sunset {hhmm(today?.sunset)}</>} />
+              <Tile icon={<Sunrise size={18} />} label="Sunrise" value={hhmm(today?.sunrise)} note={<><Sunset size={13} className="icon-inline-2" /> Sunset {hhmm(today?.sunset)}</>} />
               <Tile icon={<Gauge size={18} />} label="Pressure" value={c.pressure ? `${Math.round(c.pressure)} hPa` : '—'} note={c.cloud_cover != null ? `Cloud cover ${c.cloud_cover}%` : ''} />
               {c.visibility_km != null && <Tile icon={<Eye size={18} />} label="Visibility" value={`${c.visibility_km} km`} note={c.visibility_km < 2 ? 'Haze or fog' : 'Clear'} />}
             </div>
@@ -158,7 +146,7 @@ export default function Weather() {
 function Tile({ icon, label, value, note }) {
   return (
     <div className="panel wx-tile">
-      <div className="faint row" style={{ gap: 6 }}>{icon}{label}</div>
+      <div className="faint row gap-6">{icon}{label}</div>
       <div className="num" style={{ fontSize: 24, fontWeight: 600, marginTop: 4 }}>{value}</div>
       {note ? <div className="faint">{note}</div> : null}
     </div>

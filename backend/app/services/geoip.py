@@ -6,7 +6,7 @@ import httpx
 UA = {"User-Agent": "BreatheSmartAI/1.0 (student hackathon project)"}
 
 
-def locate_by_ip(ip=None):
+def locate_by_ip(ip: str | None = None) -> dict | None:
     """Returns {lat, lon, city, source:'ip', accuracy_m} or None. Tries two free services."""
     target = f"/{ip}" if ip else ""
     try:

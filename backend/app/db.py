@@ -2,8 +2,10 @@
 
 import json
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from typing import Any
 
 from .config import DB_PATH, DEFAULT_CITY, DEFAULT_LAT, DEFAULT_LON
 
@@ -45,7 +47,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 
 @contextmanager
-def conn():
+def conn() -> Iterator[sqlite3.Connection]:
     """Open a SQLite connection that returns rows as dicts."""
     c = sqlite3.connect(DB_PATH)
     c.row_factory = sqlite3.Row
@@ -56,31 +58,31 @@ def conn():
         c.close()
 
 
-def rows(sql, args=()):
+def rows(sql: str, args: tuple = ()) -> list:
     """Run a query and return all rows as dicts."""
     with conn() as c:
         return [dict(r) for r in c.execute(sql, args).fetchall()]
 
 
-def one(sql, args=()):
+def one(sql: str, args: tuple = ()) -> dict | None:
     """Run a query and return the first row, or None."""
     r = rows(sql, args)
     return r[0] if r else None
 
 
-def execute(sql, args=()):
+def execute(sql: str, args: tuple = ()) -> int | None:
     """Run a write statement and return the new row id."""
     with conn() as c:
         cur = c.execute(sql, args)
         return cur.lastrowid
 
 
-def now():
+def now() -> str:
     """Current local time as an ISO string (seconds)."""
     return datetime.now().isoformat(timespec="seconds")
 
 
-def get_setting(key, default=None):
+def get_setting(key: str, default: Any = None) -> Any:
     """Read a JSON setting, or `default` if it is not set."""
     r = one("SELECT value FROM settings WHERE key=?", (key,))
     if not r:
@@ -91,12 +93,12 @@ def get_setting(key, default=None):
         return r["value"]
 
 
-def set_setting(key, value):
+def set_setting(key: str, value: object) -> None:
     """Save a JSON setting."""
     execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)", (key, json.dumps(value)))
 
 
-def location():
+def location() -> dict:
     """The detected (or chosen) location. First run: .env default if set, else the IP-based city estimate."""
     loc = get_setting("location")
     if loc:
@@ -122,7 +124,7 @@ def location():
     return loc
 
 
-def init():
+def init() -> None:
     """Create the tables and add the demo data on first start."""
     with conn() as c:
         c.executescript(SCHEMA)
@@ -130,7 +132,7 @@ def init():
         seed()
 
 
-def seed():
+def seed() -> None:
     """Add sample family members, devices, reports, campaigns and users for the demo."""
     t = now()
     loc = location()

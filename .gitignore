@@ -16,6 +16,7 @@ env/
 # Dependencies and builds
 frontend/node_modules/
 frontend/dist/
+.vite/
 
 # Databases and user uploads
 backend/breathesmart.db

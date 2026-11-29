@@ -33,7 +33,7 @@ def family() -> list[dict]:
 
 
 @router.post("/api/family")
-def add_member(body: dict = Body(...)) -> dict:
+def add_member(body: dict = Body(...)) -> dict | None:
     """Add a family member."""
     cols = ",".join(MEMBER_FIELDS)
     marks = ",".join("?" * len(MEMBER_FIELDS))

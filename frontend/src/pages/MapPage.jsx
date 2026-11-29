@@ -1,14 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Circle, CircleMarker, MapContainer, Polyline, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import { Route as RouteIcon } from 'lucide-react'
 import { useApp } from '../App'
-import { api, BANDS, bandOf, titleCase, useAction, useApi } from '../api'
+import { api, BANDS, titleCase, useAction, useApi } from '../api'
 import { ErrorBox, PageHead, Panel, SimTag, Skeleton } from '../components/ui'
 
 import { BaseLayers, BaseToggle, SmoothAqi } from '../components/MapBits'
-
-const GoogleMapView = lazy(() => import('../components/GoogleMapView'))
-const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY || '').trim()
 
 const MODES = [['petrol_car', 'Car'], ['two_wheeler', 'Two-wheeler'], ['cycle', 'Cycle'], ['walk', 'Walk'], ['bus', 'Bus'], ['metro', 'Metro']]
 const KIND_COLOR = { garbage_burning: '#C0392B', construction_dust: '#B7791F', vehicle_smoke: '#4A5663', industrial_smoke: '#6C3483', crop_burning: '#A04000' }
@@ -57,7 +54,7 @@ function FitTo({ a, b }) {
   const map = useMap()
   useEffect(() => {
     if (a && b) map.fitBounds([[a.lat, a.lon], [b.lat, b.lon]], { padding: [60, 60], maxZoom: 14 })
-  }, [a?.lat, a?.lon, b?.lat, b?.lon]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, a, b])
   return null
 }
 
@@ -75,8 +72,6 @@ export default function MapPage() {
   const [mode, setMode] = useState('petrol_car')
   const [sel, setSel] = useState(0)
   const [base, setBase] = useState('streets')
-  const [gFail, setGFail] = useState(null) // reason Google Maps could not be used (then OpenStreetMap is shown)
-  const useGoogle = GOOGLE_KEY && !gFail
   const cmp = useAction((over = {}) => api('/api/routes/compare', {
     method: 'POST', body: { from: over.from || pts.a || from, to: over.to || pts.b || to, mode } }))
   /** User picked a different match for a typed place: use it and score the routes again. */
@@ -89,7 +84,6 @@ export default function MapPage() {
   }
   const loc = settings?.location
   if (!loc) return <Skeleton h={560} />
-  const step = grid.data?.points?.length > 1 ? (grid.data.span || 0.12) / ((grid.data.n || 7) - 1) : 0
 
   function pick(p) {
     if (!pts.a || (pts.a && pts.b)) { setPts({ a: p, b: null }); setFrom(`${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`); setTo('') }
@@ -100,20 +94,12 @@ export default function MapPage() {
   return (
     <>
       <PageHead title="Pollution Map" sub="Hotspots, citizen reports and the AQI field. Click two points on the map (or type places) to find the cleanest route.">
-        <span className="chip" title={gFail || ''}>{useGoogle ? 'Google Maps' : 'OpenStreetMap'}</span>
+        <span className="chip">OpenStreetMap</span>
         {grid.data && (grid.data.live ? <span className="chip ok">Live AQI</span> : <SimTag on label="Indicative AQI (offline)" />)}
       </PageHead>
-      {gFail && GOOGLE_KEY && <div className="error-box" style={{ marginBottom: 14 }}>{gFail}</div>}
       <ErrorBox error={grid.error} retry={grid.reload} />
       <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr) 360px' }}>
         <div className="map-wrap">
-          {useGoogle ? (
-            <Suspense fallback={<Skeleton h={560} />}>
-              <GoogleMapView apiKey={GOOGLE_KEY} center={loc} gridPoints={grid.data?.points} step={step} layers={layers}
-                             reports={reports.data} hotspots={hot.data} routes={routes} sel={sel} onSelectRoute={setSel}
-                             pts={pts} onPick={pick} satDate={satDate} onFail={setGFail} />
-            </Suspense>
-          ) : (
           <MapContainer center={[loc.lat, loc.lon]} zoom={12} style={{ height: '100%' }} scrollWheelZoom>
             <BaseLayers kind={base} />
             {layers.satellite && (
@@ -153,8 +139,7 @@ export default function MapPage() {
             {pts.a && <CircleMarker center={[pts.a.lat, pts.a.lon]} radius={8} pathOptions={{ color: '#18222E', fillColor: '#fff', fillOpacity: 1, weight: 3 }} />}
             {pts.b && <CircleMarker center={[pts.b.lat, pts.b.lon]} radius={8} pathOptions={{ color: '#18222E', fillColor: '#18222E', fillOpacity: 1 }} />}
           </MapContainer>
-          )}
-          {!useGoogle && <BaseToggle value={base} onChange={setBase} />}
+          <BaseToggle value={base} onChange={setBase} />
           {layers.heat && grid.data && (
             <div className="map-legend">
               <b>AQI</b>{BANDS.map((b) => <span key={b.name}><i style={{ background: b.color }} />{b.name}</span>)}
@@ -164,7 +149,7 @@ export default function MapPage() {
           {grid.loading && !grid.data && <div className="map-loading">Loading air quality around you…</div>}
         </div>
 
-        <div className="stack" style={{ gap: 18 }}>
+        <div className="stack gap-18">
           <Panel title="Clean route finder">
             <div className="stack">
               <label className="field">From<input value={from} onChange={(e) => { setFrom(e.target.value); setPts((p) => ({ ...p, a: null })) }} placeholder="Click the map or type a place" /></label>
@@ -187,7 +172,7 @@ export default function MapPage() {
                 <label key={k} className="check"><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} />{l}</label>
               ))}
             </div>
-            {grid.data && <p className="faint mt">{grid.data.method} The model works at about 10 km resolution, so it shows the area's air, not single streets.</p>}
+            {grid.data && <p className="faint mt">{grid.data.method} The model works at about 10 km resolution, so it shows the area’s air, not single streets.</p>}
             {stations.data && !stations.data.enabled && <p className="faint mt-s">{stations.data.note}</p>}
             {stations.data?.enabled && <p className="faint mt-s">{stations.data.error || `${stations.data.items.length} monitoring stations within ~50 km · ${stations.data.source}. Station values use the ${stations.data.scale} scale.`}</p>}
           </Panel>

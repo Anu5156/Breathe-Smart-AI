@@ -61,15 +61,15 @@ export function SimTag({ on, label = 'Simulated' }) {
   return on ? <span className="chip sim" title="Live data was not reachable or the feature uses simulated input">{label}</span> : null
 }
 
-export function Skeleton({ h = 120, style }) {
-  return <div className="skeleton" style={{ height: h, ...style }} />
+export function Skeleton({ h = 120, className = '', style }) {
+  return <div className={`skeleton ${className}`} style={{ height: h, ...style }} />
 }
 
 export function ErrorBox({ error, retry }) {
   if (!error) return null
   return (
     <div className="error-box row" role="alert">
-      <span style={{ flex: 1 }}>{error}</span>
+      <span className="grow">{error}</span>
       {retry && <button className="btn sm quiet" onClick={retry}>Try again</button>}
     </div>
   )
@@ -90,7 +90,7 @@ export function Sources({ sources }) {
   if (!sources?.length) return null
   return (
     <details className="mt-s faint">
-      <summary style={{ cursor: 'pointer' }}>Sources ({sources.length})</summary>
+      <summary className="clickable">Sources ({sources.length})</summary>
       <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
         {sources.map((s, i) => <li key={i}>{s.id ? `[${s.id}] ` : ''}{s.doc} — {s.section}. <em>{s.source}</em></li>)}
       </ul>

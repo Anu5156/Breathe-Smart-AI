@@ -172,17 +172,17 @@ KEYWORDS = {
 
 
 class Toolbox:
-    def __init__(self, lat, lon):
+    def __init__(self, lat: float, lon: float) -> None:
         self.lat, self.lon = lat, lon
         self.sources = []
 
-    def __call__(self, name, args):
+    def __call__(self, name: str, args: dict | None) -> dict:
         fn = getattr(self, name, None)
         if not fn:
             return {"error": f"unknown tool {name}"}
         return fn(**{k: v for k, v in (args or {}).items() if v is not None})
 
-    def get_air_quality(self):
+    def get_air_quality(self) -> dict:
         c = airdata.current(self.lat, self.lon)
         return {k: c[k] for k in ("aqi", "dominant", "trend_3h", "weather", "avg_24h_pm25", "source", "simulated")} | {
             "band": c["band"]["name"],
@@ -190,12 +190,12 @@ class Toolbox:
             "pollutants": {p["name"]: p["value"] for p in c["pollutants"]},
         }
 
-    def get_weather(self):
+    def get_weather(self) -> dict:
         from . import weather
 
         return weather.snapshot(self.lat, self.lon)
 
-    def get_forecast(self, hours=24):
+    def get_forecast(self, hours: int = 24) -> dict:
         hours = max(1, min(int(hours), 72))
         f = forecaster.forecast(self.lat, self.lon)
         step = 1 if hours <= 6 else 3
@@ -211,10 +211,10 @@ class Toolbox:
             "baseline_mae_1h": f["metrics"]["baseline_mae_1h"],
         }
 
-    def find_clean_windows(self, duration_hours=2, earliest_hour=6, latest_hour=21):
+    def find_clean_windows(self, duration_hours: int = 2, earliest_hour: int = 6, latest_hour: int = 21) -> dict:
         return forecaster.clean_windows(self.lat, self.lon, int(duration_hours), int(earliest_hour), int(latest_hour))
 
-    def search_knowledge(self, query):
+    def search_knowledge(self, query: str) -> dict:
         res = rag.search(query, k=2)
         out = []
         for r in res:
@@ -225,7 +225,7 @@ class Toolbox:
             )
         return {"passages": out}
 
-    def get_family(self):
+    def get_family(self) -> dict:
         return {
             "members": db.rows(
                 "SELECT id, name, relation, age, mode, conditions, outdoor_hours, commute_mode,"
@@ -233,7 +233,7 @@ class Toolbox:
             )
         }
 
-    def assess_member(self, name):
+    def assess_member(self, name: str) -> dict:
         m = db.one("SELECT * FROM members WHERE lower(name)=lower(?)", (name,)) or db.one(
             "SELECT * FROM members WHERE lower(relation)=lower(?)", (name,)
         )
@@ -259,7 +259,7 @@ class Toolbox:
             )
         } | {"age": m["age"], "conditions": m["conditions"]}
 
-    def indoor_status(self):
+    def indoor_status(self) -> dict:
         rooms = iot.latest(self.lat, self.lon)
         f = forecaster.forecast(self.lat, self.lon)
         avg_in = sum(r["pm25"] for r in rooms["rooms"]) / max(len(rooms["rooms"]), 1)
@@ -273,17 +273,17 @@ class Toolbox:
             "next_hours": [{"time": h["time"][11:16], "action": h["action"]} for h in plan["hours"][:12]],
         }
 
-    def size_purifier(self, room_volume_m3):
+    def size_purifier(self, room_volume_m3: float) -> dict:
         return indoor.purifier_size(float(room_volume_m3))
 
-    def trip_impact(self, km, mode, baseline_mode="petrol_car"):
+    def trip_impact(self, km: float, mode: str, baseline_mode: str = "petrol_car") -> dict:
         aqi = airdata.current(self.lat, self.lon)["aqi"]
         return impact.trip(float(km), mode, baseline_mode, aqi)
 
-    def what_if_impact(self, **changes):
+    def what_if_impact(self, **changes: float | bool | str) -> dict:
         return impact.what_if(db.get_setting("profile", {}), changes)
 
-    def compare_routes(self, from_place, to_place, mode="petrol_car"):
+    def compare_routes(self, from_place: str, to_place: str, mode: str = "petrol_car") -> dict:
         a, b = routes.geocode(from_place), routes.geocode(to_place)
         if not a or not b:
             return {"error": "Could not find one of the places. Ask the user to use the map in Pollution Map."}
@@ -296,7 +296,7 @@ class Toolbox:
             "modes": r["modes"],
         }
 
-    def community_reports(self):
+    def community_reports(self) -> dict:
         return {
             "reports": db.rows(
                 "SELECT kind, description, ai_label, ai_confidence, status, created_at FROM reports"
@@ -306,7 +306,7 @@ class Toolbox:
 
 
 # ------------------------------------------------------------------ pipeline
-def _context(lat, lon):
+def _context(lat: float, lon: float) -> str:
     p = db.get_setting("profile", {})
     loc = db.location()
     fam = db.rows("SELECT name, relation, age, mode, conditions FROM members")
@@ -318,7 +318,7 @@ def _context(lat, lon):
     )
 
 
-def route_keywords(message):
+def route_keywords(message: str) -> tuple[list[str], str]:
     """Pick up to two agents by keywords (used on the Groq free tier and offline)."""
     text = message.lower()
     scores = {k: len(re.findall(p, text)) for k, p in KEYWORDS.items()}
@@ -326,7 +326,9 @@ def route_keywords(message):
     return picked, "Keyword routing"
 
 
-def _lean_chat(message, hist_text, picked, ctx, tools, lang, trace, t0):
+def _lean_chat(
+    message: str, hist_text: str, picked: list[str], ctx: str, tools: Toolbox, lang: str, trace: list[dict], t0: float
+) -> dict:
     """One combined agent: the picked specialists' roles and tools in a single function-calling loop
     that also writes the final answer. About 3 model calls instead of 6+."""
     names = []
@@ -382,7 +384,7 @@ def _lean_chat(message, hist_text, picked, ctx, tools, lang, trace, t0):
     }
 
 
-def route(message, history_text=""):
+def route(message: str, history_text: str = "") -> tuple[list[str], str]:
     """Supervisor: let the model pick the agents for a message, falling back to keywords."""
     if llm.available():
         try:
@@ -400,7 +402,7 @@ def route(message, history_text=""):
                 d = {"agents": d}
             picked = [a for a in d.get("agents", []) if a in AGENTS][:2]
             if picked:
-                return picked, d.get("reason", "")
+                return picked, str(d.get("reason", ""))
         except Exception:  # any routing problem -> keyword routing
             pass
     text = message.lower()
@@ -409,7 +411,7 @@ def route(message, history_text=""):
     return picked, "Keyword routing (offline mode)"
 
 
-def _run_specialist(key, message, ctx, tools, lang):
+def _run_specialist(key: str, message: str, ctx: str, tools: Toolbox, lang: str) -> dict:
     spec = AGENTS[key]
     t0 = time.time()
     system = (
@@ -435,7 +437,7 @@ def _run_specialist(key, message, ctx, tools, lang):
     }
 
 
-def _slim(calls):
+def _slim(calls: list[dict]) -> list[dict]:
     out = []
     for c in calls:
         s = json.dumps(c["result"], default=str)
@@ -443,7 +445,13 @@ def _slim(calls):
     return out
 
 
-def chat(message, history=None, lang="en", lat=None, lon=None):
+def chat(
+    message: str,
+    history: list[dict] | None = None,
+    lang: str = "en",
+    lat: float | None = None,
+    lon: float | None = None,
+) -> dict:
     """Answer a message with the specialist agents; returns the answer, agents, trace and sources."""
     loc = db.location()
     lat, lon = lat or loc["lat"], lon or loc["lon"]
@@ -466,7 +474,7 @@ def chat(message, history=None, lang="en", lat=None, lon=None):
         try:
             q = f"{hist_text}\nuser: {message}" if hist_text else message
 
-            def safe(k):
+            def safe(k: str) -> dict:
                 try:
                     return _run_specialist(k, q, ctx, tools, lang)
                 except llm.LLMUnavailable:
@@ -537,7 +545,7 @@ def chat(message, history=None, lang="en", lat=None, lon=None):
 
 
 # ------------------------------------------------------------------ offline reasoning
-def offline_answer(message, picked, tools, trace):
+def offline_answer(message: str, picked: list[str], tools: Toolbox, trace: list[dict]) -> str:
     """Rule-based answer from the same tools when the AI is unavailable."""
     lines = []
     aq = tools.get_air_quality()

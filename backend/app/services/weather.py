@@ -3,6 +3,7 @@ Current conditions, 24 h hourly, 7-day daily, plus what the weather means for ai
 
 import time
 from datetime import datetime
+from typing import Any
 
 import httpx
 
@@ -54,17 +55,17 @@ COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 _cache: dict = {}
 
 
-def describe(code):
+def describe(code: int) -> tuple:
     """Text for a WMO weather code."""
     return WMO.get(int(code) if code is not None else 0, ("Unknown", "cloudy"))
 
 
-def compass(deg):
+def compass(deg: float) -> str:
     """Compass direction for a wind bearing."""
     return COMPASS[int(((deg or 0) + 22.5) // 45) % 8]
 
 
-def _fetch(lat, lon):
+def _fetch(lat: float, lon: float) -> dict:
     r = httpx.get(
         URL,
         params={
@@ -82,7 +83,7 @@ def _fetch(lat, lon):
     return r.json()
 
 
-def get_weather(lat, lon):
+def get_weather(lat: float, lon: float) -> dict:
     """Current weather, next 24 hours and 7 days, with what it means for the air."""
     key = (round(lat, 3), round(lon, 3))
     hit = _cache.get(key)
@@ -101,7 +102,7 @@ def get_weather(lat, lon):
     return data
 
 
-def _clean(o):
+def _clean(o: Any) -> Any:
     """Replace NaN/inf (which JSON cannot carry) with None, recursively."""
     import math
 
@@ -114,7 +115,9 @@ def _clean(o):
     return o
 
 
-def _shape(j):
+def _shape(
+    j: dict,
+) -> dict:
     c, h, d = j["current"], j["hourly"], j["daily"]
     desc, icon = describe(c.get("weather_code"))
     now = c["time"][:13]
@@ -176,7 +179,7 @@ def _shape(j):
     }
 
 
-def _from_air_series(lat, lon):
+def _from_air_series(lat: float, lon: float) -> dict:
     """Offline fallback: temperature, humidity and wind from the air-quality series (labelled simulated)."""
     df, meta = airdata.get_series(lat, lon)
     i = airdata.now_index(df)
@@ -237,7 +240,7 @@ def _from_air_series(lat, lon):
     }
 
 
-def air_impact(w, lat, lon):
+def air_impact(w: dict, lat: float, lon: float) -> list[str]:
     """Plain-language link between today's weather and air pollution (deterministic rules)."""
     c = w["current"]
     notes = []
@@ -263,7 +266,7 @@ def air_impact(w, lat, lon):
     return notes
 
 
-def snapshot(lat, lon):
+def snapshot(lat: float, lon: float) -> dict:
     """Short live summary (right now + rest of today + tomorrow) for the AI to quote. Uses the 15-minute cache."""
     w = get_weather(lat, lon) or {}
     c = w.get("current") or {}

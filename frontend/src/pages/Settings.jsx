@@ -52,7 +52,7 @@ function Profile() {
   return (
     <div className="grid g2">
       <Panel title="Location" note={`Now: ${settings.location.city} (${settings.location.lat.toFixed(3)}, ${settings.location.lon.toFixed(3)})`}>
-        <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <div className="row nowrap">
           <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a city or area" onKeyDown={(e) => e.key === 'Enter' && search()} />
           <button className="btn" onClick={search}>Set</button>
         </div>
@@ -61,7 +61,7 @@ function Profile() {
         <button className="btn quiet mt" onClick={gps}>Use my current location</button>
       </Panel>
       <Panel title="Lifestyle" note="Used for personalised plans and carbon calculations">
-        <div className="grid g2" style={{ gap: 12 }}>
+        <div className="grid g2 gap-12">
           <label className="field">Your name<input value={p.name || ''} onChange={set('name')} /></label>
           <label className="field">Home type<select value={p.home_type} onChange={set('home_type')}>{['apartment', 'independent house', 'hostel / PG'].map((x) => <option key={x}>{x}</option>)}</select></label>
           <label className="field">Vehicle<select value={p.vehicle} onChange={set('vehicle')}>{['petrol_car', 'diesel_car', 'cng_car', 'ev_car', 'two_wheeler', 'none'].map((x) => <option key={x} value={x}>{titleCase(x)}</option>)}</select></label>
@@ -101,14 +101,14 @@ function Alerts() {
     <div className="grid g2">
       <Panel title="Active alerts" action={<div className="row"><button className="btn sm quiet" onClick={aiText}>Rewrite with AI</button><button className="btn sm" onClick={notify}><Bell size={14} />Push to this device</button></div>}>
         <div className="list">{list.map((x, i) => (
-          <div key={i}><div className="between"><b style={{ fontSize: 14.5 }}>{x.title}</b><span className="chip">{x.code} · {x.audience}</span></div><p className="faint mt-s">{x.body}</p></div>))}</div>
+          <div key={i}><div className="between"><b className="text-145">{x.title}</b><span className="chip">{x.code} · {x.audience}</span></div><p className="faint mt-s">{x.body}</p></div>))}</div>
       </Panel>
       <Panel title="Alert rules" note="15 rules run on every hourly update">
         <label className="field">PM2.5 warning threshold: <b>{prefs.pm25_threshold} µg/m³</b>
           <input type="range" min="30" max="250" step="10" value={prefs.pm25_threshold} onChange={(e) => update({ ...prefs, pm25_threshold: +e.target.value })} /></label>
         <div className="list mt">{a.data.rules.map((r) => (
-          <label key={r.code} className="between" style={{ cursor: 'pointer' }}>
-            <span><b style={{ fontSize: 14 }}>{r.code} {r.name}</b><div className="faint">{r.condition}</div></span>
+          <label key={r.code} className="between clickable">
+            <span><b className="text-14">{r.code} {r.name}</b><div className="faint">{r.condition}</div></span>
             <input type="checkbox" checked={r.enabled} onChange={(e) => update({ ...prefs, enabled: e.target.checked ? [...prefs.enabled, r.code] : prefs.enabled.filter((c) => c !== r.code) })} />
           </label>))}</div>
       </Panel>
@@ -128,7 +128,7 @@ function Privacy() {
         <div className="list">
           {[['consent_location', 'Use my location for air data and routes'], ['consent_health', 'Use family health conditions for risk scores'],
             ['coarse_location', 'Share only approximate location (~1 km) in community reports'], ['notifications', 'Send me alerts']].map(([k, l]) => (
-            <label key={k} className="between" style={{ cursor: 'pointer' }}><span>{l}</span><input type="checkbox" checked={!!p[k]} onChange={(e) => set(k, e.target.checked)} /></label>))}
+            <label key={k} className="between clickable"><span>{l}</span><input type="checkbox" checked={!!p[k]} onChange={(e) => set(k, e.target.checked)} /></label>))}
         </div>
       </Panel>
       <Panel title="Your data" note="Download everything the app stores">
@@ -163,11 +163,11 @@ function Admin() {
         <Panel title="Report verification queue" note="AI label and confidence help you decide">
           {pending.length === 0 ? <p className="empty">Nothing waiting. New reports appear here.</p> : <div className="list">{pending.map((r) => (
             <div key={r.id} className="between" style={{ alignItems: 'flex-start' }}>
-              <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+              <div className="row nowrap top">
                 {r.image && <img className="report-img" src={`/uploads/${r.image}`} alt="" />}
-                <span><b>{titleCase(r.kind)}</b><div style={{ fontSize: 14 }}>{r.description}</div><div className="faint">AI: {r.ai_label ? `${titleCase(r.ai_label)} ${Math.round(r.ai_confidence * 100)}%` : 'no photo'}</div></span>
+                <span><b>{titleCase(r.kind)}</b><div className="text-14">{r.description}</div><div className="faint">AI: {r.ai_label ? `${titleCase(r.ai_label)} ${Math.round(r.ai_confidence * 100)}%` : 'no photo'}</div></span>
               </div>
-              <div className="row" style={{ gap: 6 }}><button className="btn sm" onClick={() => review(r, 'verified')}><Check size={14} />Verify</button><button className="btn sm danger" onClick={() => review(r, 'rejected')}><X size={14} />Reject</button></div>
+              <div className="row gap-6"><button className="btn sm" onClick={() => review(r, 'verified')}><Check size={14} />Verify</button><button className="btn sm danger" onClick={() => review(r, 'rejected')}><X size={14} />Reject</button></div>
             </div>))}</div>}
         </Panel>
         <Panel title="Users and institutions" note="Roles decide which dashboard each group sees">

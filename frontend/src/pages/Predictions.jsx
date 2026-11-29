@@ -115,7 +115,7 @@ export default function Predictions() {
                 </ComposedChart>
               </ResponsiveContainer>
               <div className="list mt" style={{ maxHeight: 150, overflowY: 'auto' }}>
-                {an.data.events.slice(0, 6).map((e) => <div key={e.time} className="between" style={{ fontSize: 14 }}><span>{dayName(e.time)} {hhmm(e.time)} · {e.kind}</span><span className="faint">PM2.5 {e.pm25} · z {e.z}</span></div>)}
+                {an.data.events.slice(0, 6).map((e) => <div key={e.time} className="between text-14"><span>{dayName(e.time)} {hhmm(e.time)} · {e.kind}</span><span className="faint">PM2.5 {e.pm25} · z {e.z}</span></div>)}
               </div>
             </>
           )}
@@ -151,14 +151,14 @@ function Scenario() {
   const set = (k) => (e) => setS({ ...s, [k]: +e.target.value })
   return (
     <Panel title="Future scenario model" note="Change emissions and weather, re-run the forecast">
-      <div className="grid g3" style={{ gap: 12 }}>
+      <div className="grid g3 gap-12">
         <label className="field">Traffic <b>{s.traffic_pct}%</b><input type="range" min="-80" max="50" step="5" value={s.traffic_pct} onChange={set('traffic_pct')} /></label>
         <label className="field">Open burning <b>{s.burning_pct}%</b><input type="range" min="-100" max="100" step="10" value={s.burning_pct} onChange={set('burning_pct')} /></label>
         <label className="field">Wind <b>+{s.wind_boost}%</b><input type="range" min="0" max="100" step="10" value={s.wind_boost} onChange={set('wind_boost')} /></label>
       </div>
       {r && (
         <>
-          <div className="row mt" style={{ gap: 28 }}>
+          <div className="row mt gap-28">
             <Stat value={r.baseline_avg} label="Forecast avg AQI" />
             <Stat value={r.scenario_avg} label="Scenario avg AQI" />
             <Stat value={`${r.change_pct}%`} label="Change" />

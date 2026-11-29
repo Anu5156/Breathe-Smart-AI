@@ -32,7 +32,7 @@ export default function Community() {
           <div className="grid g2">
             <table className="t"><thead><tr><th>Action</th><th>Owner</th><th>When</th></tr></thead>
               <tbody>{summary.data.action_plan.map((a, i) => <tr key={i}><td>{a.action}</td><td>{a.owner}</td><td>{a.when}</td></tr>)}</tbody></table>
-            <div className="panel sunk"><b style={{ fontSize: 14 }}>Message for the society group</b><p className="mt-s">{summary.data.post}</p>
+            <div className="panel sunk"><b className="text-14">Message for the society group</b><p className="mt-s">{summary.data.post}</p>
               <button className="btn sm ghost mt" onClick={() => { navigator.clipboard?.writeText(summary.data.post); toast('Message copied') }}>Copy message</button></div>
           </div>
         </Panel>
@@ -48,7 +48,7 @@ export default function Community() {
                   {r.image ? <img className="report-img" src={`/uploads/${r.image}`} alt={titleCase(r.kind)} /> : <div className="report-img" style={{ display: 'grid', placeItems: 'center' }}><Camera size={20} color="#7A8591" /></div>}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="between"><b>{titleCase(r.kind)}</b><span className={`chip ${STATUS[r.status] || ''}`}>{r.status}</span></div>
-                    <p style={{ fontSize: 14 }}>{r.description}</p>
+                    <p className="text-14">{r.description}</p>
                     <p className="faint">{r.reporter} · {r.created_at.replace('T', ' ').slice(0, 16)}{r.ai_label ? ` · AI: ${titleCase(r.ai_label)} (${Math.round(r.ai_confidence * 100)}%)` : ''}</p>
                   </div>
                 </div>
@@ -63,7 +63,7 @@ export default function Community() {
           {!camps.data ? <Skeleton h={200} /> : <div className="list">{camps.data.map((c) => (
             <div key={c.id}>
               <div className="between"><b>{c.title}</b><button className="btn sm ghost" onClick={() => join(c)}><Users size={14} />Join</button></div>
-              <p className="faint">{c.date} · {c.place}</p><p style={{ fontSize: 14 }} className="mt-s">{c.description}</p>
+              <p className="faint">{c.date} · {c.place}</p><p className="text-14 mt-s">{c.description}</p>
               <div className="bar mt-s"><span style={{ width: `${Math.min(100, (c.volunteers / c.goal) * 100)}%`, background: 'var(--good)' }} /></div>
               <p className="faint mt-s">{c.volunteers} of {c.goal} volunteers</p>
             </div>))}</div>}

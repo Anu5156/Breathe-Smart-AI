@@ -128,7 +128,7 @@ function Chat() {
         <Panel title="Agent team">
           {agents.data ? (
             <div className="list">
-              {agents.data.map((a) => <div key={a.key}><b style={{ fontSize: 14 }}>{a.name}</b><div className="faint">{a.role}</div></div>)}
+              {agents.data.map((a) => <div key={a.key}><b className="text-14">{a.name}</b><div className="faint">{a.role}</div></div>)}
             </div>
           ) : <Skeleton h={200} />}
         </Panel>
@@ -167,7 +167,7 @@ function Learn() {
   return (
     <div className="grid g2">
       <Panel title="Pollution tutor" note="Explains with everyday examples, then checks understanding" action={<AiTag mode={tutor?.mode} />}>
-        <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <div className="row nowrap">
           <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Why is smog worse in winter?"
                  onKeyDown={(e) => e.key === 'Enter' && ask()} />
           <button className="btn" onClick={ask} disabled={busy}><BookOpen size={16} />{busy ? 'Thinking…' : 'Explain'}</button>
@@ -179,7 +179,7 @@ function Learn() {
         {newQuiz && <p className="faint">Writing a new set of questions…</p>}
         {qs.map((x, i) => (
           <div key={i} style={{ marginBottom: 14 }}>
-            <b style={{ fontSize: 14.5 }}>{i + 1}. {x.q}</b>
+            <b className="text-145">{i + 1}. {x.q}</b>
             <div className="row mt-s">
               {x.options.map((o, k) => {
                 const picked = ans[i] === k
@@ -201,7 +201,7 @@ function Learn() {
               <details key={d.title} className="panel sunk">
                 <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{d.title}</summary>
                 <p className="faint mt-s">{d.source}</p>
-                {d.sections.map((s) => <div key={s.heading} className="mt-s"><b style={{ fontSize: 14 }}>{s.heading}</b><p className="muted" style={{ fontSize: 14 }}>{s.text}</p></div>)}
+                {d.sections.map((s) => <div key={s.heading} className="mt-s"><b className="text-14">{s.heading}</b><p className="muted text-14">{s.text}</p></div>)}
               </details>
             ))}
           </div>
@@ -220,12 +220,12 @@ function News() {
   }
   const d = n.data
   return (
-    <div className="stack" style={{ gap: 18 }}>
+    <div className="stack gap-18">
       <Panel title={d ? `Weather & air news for ${d.place}` : 'Weather & air news'}
              note={d?.papers?.length ? `From ${d.papers.join(', ')}${d.updated ? ` · updated ${d.updated}` : ''}` : 'Collecting weather and air-quality stories from India\'s major newspapers'}
              action={<div className="row"><AiTag mode={d?.mode} /><button className="btn ghost sm" onClick={refresh} disabled={busy || n.loading}><RefreshCw size={14} className={busy ? 'spinning' : ''} />Refresh</button></div>}>
         <ErrorBox error={n.error} retry={n.reload} />
-        {n.loading && !d && <><p className="faint">Reading weather and air-quality stories from The Hindu, Times of India, Hindustan Times, Indian Express, NDTV and more…</p><Skeleton h={160} style={{ marginTop: 8 }} /></>}
+        {n.loading && !d && <><p className="faint">Reading weather and air-quality stories from The Hindu, Times of India, Hindustan Times, Indian Express, NDTV and more…</p><Skeleton h={160} className="mt-s" /></>}
         {d && <div className="md news-brief"><Markdown>{d.summary}</Markdown></div>}
       </Panel>
       {d?.items?.length > 0 && (
@@ -238,7 +238,7 @@ function News() {
               </div>
               <b className="news-title">{i.title}</b>
               {i.note && <p className="news-note">{i.note}</p>}
-              <div className="between faint" style={{ fontSize: 12.5 }}><span>{i.date}</span><span>Read <ExternalLink size={12} style={{ verticalAlign: -1 }} /></span></div>
+              <div className="between faint text-125"><span>{i.date}</span><span>Read <ExternalLink size={12} className="icon-inline-1" /></span></div>
             </a>
           ))}
         </div>
@@ -255,10 +255,10 @@ function Emergency() {
   const d = e.data
   const tone = d.level === 'severe' ? 'bad' : d.level === 'very_poor' ? 'warn' : 'ok'
   return (
-    <div className="stack" style={{ gap: 18 }}>
+    <div className="stack gap-18">
       <section className={`em-banner ${tone}`}>
         <Siren size={26} />
-        <div style={{ flex: 1 }}>
+        <div className="grow">
           <b style={{ fontSize: 18 }}>{d.title}</b>
           <div className="muted">AQI right now: <b>{d.aqi}</b>{d.band?.name ? ` (${d.band.name})` : ''}. Emergency steps switch on automatically above 400.</div>
         </div>
@@ -282,7 +282,7 @@ function Emergency() {
             {d.family.map((m) => (
               <div key={m.name} className="em-member">
                 <div className="row"><HeartPulse size={16} /><b>{m.name}</b>{m.conditions && m.conditions !== 'none' && <span className="chip">{m.conditions}</span>}</div>
-                {m.notes.map((t) => <p key={t} className="muted mt-s" style={{ fontSize: 14 }}>{t}</p>)}
+                {m.notes.map((t) => <p key={t} className="muted mt-s text-14">{t}</p>)}
               </div>
             ))}
           </div>
@@ -314,7 +314,7 @@ function Emergency() {
       </Panel>
 
       <Panel title="Why these steps" note="Retrieved guidance">
-        {d.sources.map((s) => <div key={s.section} className="mt-s"><b style={{ fontSize: 14 }}>{s.section}</b><p className="muted" style={{ fontSize: 14 }}>{s.text}</p><p className="faint">{s.source}</p></div>)}
+        {d.sources.map((s) => <div key={s.section} className="mt-s"><b className="text-14">{s.section}</b><p className="muted text-14">{s.text}</p><p className="faint">{s.source}</p></div>)}
       </Panel>
     </div>
   )

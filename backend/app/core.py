@@ -20,7 +20,7 @@ _ai_running: set[Hashable] = set()
 _ai_lock = threading.Lock()
 
 
-def loc() -> tuple[float, float]:
+def loc() -> tuple:
     """Latitude and longitude of the saved location."""
     here = db.location()
     return here["lat"], here["lon"]
@@ -31,7 +31,7 @@ def profile() -> dict:
     return db.get_setting("profile", {})
 
 
-def add_points(action: str, points: int, co2_kg: float = 0, who: str | None = None) -> None:
+def add_points(action: str, points: float, co2_kg: float = 0, who: str | None = None) -> None:
     """Record a green action in the points ledger."""
     db.execute(
         "INSERT INTO ledger(who, action, points, co2_kg, created_at) VALUES(?,?,?,?,?)",
@@ -44,7 +44,7 @@ def brief_key(lat: float, lon: float) -> tuple:
     return ("brief", round(lat, 2), round(lon, 2), datetime.now().strftime("%Y-%m-%d %H"))
 
 
-def ai_fast(key: Hashable, make: Callable[[], dict], ttl: int = 1800) -> dict:
+def ai_fast(key: Hashable, make: Callable, ttl: int = 1800) -> dict:
     """Return a cached AI answer, or the offline answer now while the AI answer is prepared in the background."""
     now_t = time.time()
     hit = _ai_cache.get(key)

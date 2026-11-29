@@ -40,7 +40,7 @@ function PageLoading() {
       <div className="page-bar" />
       <div className="pl-head"><Skeleton h={34} style={{ width: '38%' }} /><Skeleton h={16} style={{ width: '55%', marginTop: 10 }} /></div>
       <div className="pl-grid"><Skeleton h={220} /><Skeleton h={220} /></div>
-      <Skeleton h={160} style={{ marginTop: 18 }} />
+      <Skeleton h={160} className="mt-18" />
     </div>
   )
 }
@@ -123,12 +123,14 @@ export default function App() {
   }
 
   // The area name is looked up in the background after "Detect"; pick it up when it arrives
+  const here = settings.data?.location
+  const waitingForName = here?.source === 'device' && !here?.place?.label
+  const reloadSettings = settings.reload
   useEffect(() => {
-    const l = settings.data?.location
-    if (!l || l.source !== 'device' || (l.place && l.place.label)) return
-    const ids = [4000, 10000, 20000].map((ms) => setTimeout(() => settings.reload(), ms))
+    if (!waitingForName) return
+    const ids = [4000, 10000, 20000].map((ms) => setTimeout(reloadSettings, ms))
     return () => ids.forEach(clearTimeout)
-  }, [settings.data?.location?.updated]) // eslint-disable-line
+  }, [here?.updated, waitingForName, reloadSettings])
 
   // On open: ask once; afterwards re-check silently (re-analyses only if you moved > 2 km)
   useEffect(() => {
@@ -137,7 +139,9 @@ export default function App() {
     const precise = settings.data.location?.source === 'device'
     if (pref === 'allow') detectLocation(false, true)
     else if (!pref || (!precise && pref !== 'deny')) setGeo({ state: 'ask', msg: '' })
-  }, [!!settings.data]) // eslint-disable-line
+    // Runs once, when the settings first arrive; detectLocation is deliberately not a dependency
+    // (it is recreated on every render and would ask for the location again and again).
+  }, [!!settings.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { prefetchPages() }, [])
   useEffect(() => { if (settings.data?.profile?.language) setLang(settings.data.profile.language) }, [settings.data])
@@ -145,14 +149,20 @@ export default function App() {
     if (air.data?.band?.color) document.documentElement.style.setProperty('--band', air.data.band.color)
   }, [air.data])
   // hourly refresh, matching the backend's update cycle
-  useEffect(() => { const id = setInterval(() => { air.reload(); alerts.reload() }, 30 * 60 * 1000); return () => clearInterval(id) }, []) // eslint-disable-line
+  const reloadAir = air.reload
+  const reloadAlerts = alerts.reload
+  useEffect(() => {
+    const id = setInterval(() => { reloadAir(); reloadAlerts() }, 30 * 60 * 1000)
+    return () => clearInterval(id)
+  }, [reloadAir, reloadAlerts])
 
   const ctx = useMemo(() => ({
     health: health.data, air: air.data, settings: settings.data, lang, alerts: alerts.data,
     refresh: () => { health.reload(); air.reload(); settings.reload(); alerts.reload() },
     detectLocation,
     setLang: async (l) => { setLang(l); await api('/api/settings', { method: 'PUT', body: { profile: { language: l } } }) },
-  }), [health.data, air.data, settings.data, lang, alerts.data]) // eslint-disable-line
+    // Rebuilt only when the data changes; the helper functions inside always use the latest hooks.
+  }), [health.data, air.data, settings.data, lang, alerts.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const t = T[lang] || T.en
   const warnCount = (alerts.data?.alerts || []).filter((a) => a.severity === 'warning' || a.severity === 'critical').length
 
@@ -172,7 +182,7 @@ export default function App() {
             </nav>
             <div className="side-foot">
               <div><span className="air-dot" />{air.data ? `AQI ${air.data.aqi} · ${air.data.band.name}` : 'Loading air…'}</div>
-              <div style={{ marginTop: 6 }}>{health.error ? 'Cannot reach the server. Is the backend running?'
+              <div className="mt-6">{health.error ? 'Cannot reach the server. Is the backend running?'
                 : !health.data ? 'AI: connecting…' : `AI: ${health.data.model || 'offline mode'}`}</div>
             </div>
           </aside>

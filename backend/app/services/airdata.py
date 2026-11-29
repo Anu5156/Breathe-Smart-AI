@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 import pandas as pd
+from pandas import DataFrame
 
 from ..config import BASE_DIR, FORCE_SIMULATED
 
@@ -100,7 +101,7 @@ on_refresh: list = []  # callbacks(lat, lon) run after a background refresh (e.g
 _refreshing: set = set()
 
 
-def sub_index(pollutant, conc):
+def sub_index(pollutant: str, conc: float | None) -> int | None:
     """CPCB sub-index for one pollutant concentration (piecewise linear breakpoints)."""
     if conc is None or (isinstance(conc, float) and math.isnan(conc)):
         return None
@@ -113,7 +114,7 @@ def sub_index(pollutant, conc):
     return 500
 
 
-def band(aqi):
+def band(aqi: float) -> dict:
     """CPCB band (name, colour, health message) for an AQI value."""
     aqi = 0 if aqi is None else aqi
     for limit, name, color, health in BANDS:
@@ -126,7 +127,7 @@ def band(aqi):
 AVG_HOURS = {"pm2_5": 24, "pm10": 24, "nitrogen_dioxide": 24, "sulphur_dioxide": 24, "carbon_monoxide": 8, "ozone": 8}
 
 
-def apply_aqi(df):
+def apply_aqi(df: DataFrame) -> DataFrame:
     """Official CPCB method on an hourly frame: average each pollutant over its CPCB period, take each
     sub-index, AQI = the highest. (Using single-hour values would exaggerate, e.g. the midday ozone peak.)"""
     avg = {}
@@ -140,7 +141,7 @@ def apply_aqi(df):
     return df
 
 
-def aqi_from_row(row):
+def aqi_from_row(row: dict) -> tuple:
     """AQI and dominant pollutant for one row of averaged concentrations."""
     subs = {p: sub_index(p, row.get(p)) for p in BREAKPOINTS}
     subs = {k: v for k, v in subs.items() if v is not None}
@@ -158,7 +159,7 @@ AQ_VARS = "pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone"
 WX_VARS = "temperature_2m,relative_humidity_2m,wind_speed_10m,boundary_layer_height"
 
 
-def _get(url, params, timeout=None):
+def _get(url: str, params: dict, timeout: float | None = None) -> list[dict]:
     # quick to fail when there is no connection (6 s), patient while a slow connection downloads (25 s)
     t = httpx.Timeout(timeout or 25.0, connect=6.0)
     last: Exception = RuntimeError("air data request failed")
@@ -175,12 +176,12 @@ def _get(url, params, timeout=None):
     raise last
 
 
-def _fetch_live(lat, lon):
+def _fetch_live(lat: float, lon: float) -> tuple:
     from concurrent.futures import ThreadPoolExecutor
 
     common = {"latitude": lat, "longitude": lon, "past_days": 92, "forecast_days": 4, "timezone": "auto"}
 
-    def weather():
+    def weather() -> list[dict]:
         try:
             return _get(WX_URL, {**common, "hourly": WX_VARS})
         except httpx.HTTPStatusError:
@@ -199,7 +200,7 @@ def _fetch_live(lat, lon):
     return df, aq.get("timezone", "auto")
 
 
-def simulate(lat, lon, days_back=92, days_fwd=4):
+def simulate(lat: float, lon: float, days_back: int = 92, days_fwd: int = 4) -> DataFrame:
     """Physically plausible synthetic series used when the internet/API is unavailable."""
     rng = np.random.default_rng(int(abs(lat * 1000 + lon * 100)) % 2**32)
     start = datetime.now().replace(minute=0, second=0, microsecond=0) - timedelta(days=days_back)
@@ -252,11 +253,11 @@ def simulate(lat, lon, days_back=92, days_fwd=4):
     )
 
 
-def _disk(key):
+def _disk(key: tuple) -> Path:
     return CACHE_DIR / f"series_{key[0]}_{key[1]}.pkl"
 
 
-def _from_disk(key):
+def _from_disk(key: tuple) -> tuple | None:
     try:
         f = _disk(key)
         if f.exists() and time.time() - f.stat().st_mtime < DISK_MAX_AGE:
@@ -271,13 +272,13 @@ def _from_disk(key):
     return None
 
 
-def _refresh_bg(lat, lon, key):
+def _refresh_bg(lat: float, lon: float, key: tuple) -> None:
     """Stale-while-revalidate: keep serving the old data while new data downloads."""
     if key in _refreshing:
         return
     _refreshing.add(key)
 
-    def run():
+    def run() -> None:
         try:
             with _locks.setdefault(key, threading.Lock()):
                 _load(lat, lon, key)
@@ -291,13 +292,13 @@ def _refresh_bg(lat, lon, key):
     threading.Thread(target=run, daemon=True).start()
 
 
-def area(lat, lon):
+def area(lat: float, lon: float) -> tuple:
     """Cache key: a ~11 km cell. The CAMS air-quality model itself works at ~10 km, so moving a few
     kilometres (home -> college) reuses the data already downloaded instead of fetching 3 months again."""
     return (round(lat, 1), round(lon, 1))
 
 
-def get_series(lat, lon):
+def get_series(lat: float, lon: float) -> tuple:
     """Hourly history (~92 days) + forecast (~4 days). Returns (df, meta). Never blocks once data exists."""
     key = area(lat, lon)
     hit = _cache.get(key)
@@ -318,7 +319,7 @@ def get_series(lat, lon):
         return _load(lat, lon, key)
 
 
-def _load(lat, lon, key):
+def _load(lat: float, lon: float, key: tuple) -> tuple:
     source, simulated = "Open-Meteo (CAMS air quality + weather)", False
     df = None
     if not FORCE_SIMULATED:
@@ -364,14 +365,14 @@ def _load(lat, lon, key):
     return df, meta
 
 
-def now_index(df) -> int:
+def now_index(df: DataFrame) -> int:
     """Row number of the current hour (the series is indexed 0..n)."""
     now = pd.Timestamp(datetime.now().replace(minute=0, second=0, microsecond=0))
     past = df[df["time"] <= now]
     return int(past.index[-1]) if len(past) else 0
 
 
-def current(lat, lon):
+def current(lat: float, lon: float) -> dict:
     """Current AQI, pollutants, weather and cigarette equivalent at a location."""
     df, meta = get_series(lat, lon)
     i = now_index(df)
@@ -415,7 +416,7 @@ def current(lat, lon):
     }
 
 
-def _num(v):
+def _num(v: float | None) -> float | None:
     try:
         f = float(v)
         return None if math.isnan(f) else round(f, 1)
@@ -423,7 +424,7 @@ def _num(v):
         return None
 
 
-def current_light(lat, lon):
+def current_light(lat: float, lon: float) -> dict:
     """Current AQI only (1 day of data): used for the multi-city comparison so it stays fast."""
     key = ("light", round(lat, 2), round(lon, 2))
     hit = _cache.get(key)
@@ -446,7 +447,7 @@ def current_light(lat, lon):
     return res
 
 
-def now(lat, lon):
+def now(lat: float, lon: float) -> dict:
     """Fast "right now" reading for the dashboard hero.
 
     If the 92-day series is already in memory or on disk this is just current() (milliseconds).
@@ -522,7 +523,7 @@ def now(lat, lon):
     return res
 
 
-def history(lat, lon, days=30):
+def history(lat: float, lon: float, days: int = 30) -> dict:
     """Hourly and daily AQI for the last `days` days."""
     df, meta = get_series(lat, lon)
     i = now_index(df)
@@ -567,7 +568,7 @@ def history(lat, lon, days=30):
     }
 
 
-def _live_points(lat, lon, n, span):
+def _live_points(lat: float, lon: float, n: int, span: float) -> list[dict]:
     """Real current PM2.5/PM10 on an n×n grid, in ONE Open-Meteo request (it accepts lists of coordinates)."""
     key = ("grid", round(lat, 2), round(lon, 2), n, span)
     hit = _cache.get(key)
@@ -610,7 +611,7 @@ def _live_points(lat, lon, n, span):
     return pts
 
 
-def grid(lat, lon, n=7, span=0.12):
+def grid(lat: float, lon: float, n: int = 7, span: float = 0.12) -> dict:
     """AQI around a point for the map and route exposure.
 
     Live: real CAMS values for every cell (one request), plus a small bump near verified citizen reports.
@@ -664,21 +665,21 @@ def grid(lat, lon, n=7, span=0.12):
     }
 
 
-def grid_value(la, lo, g):
+def grid_value(la: float, lo: float, g: dict) -> float:
     """AQI at any point from a grid (inverse-distance weighting of the 4 nearest cells)."""
     pts = sorted(g["points"], key=lambda p: (p["lat"] - la) ** 2 + (p["lon"] - lo) ** 2)[:4]
     w = [1 / max(1e-6, math.hypot(p["lat"] - la, p["lon"] - lo)) ** 2 for p in pts]
     return sum(p["aqi"] * x for p, x in zip(pts, w, strict=True)) / sum(w)
 
 
-def _reports():
+def _reports() -> list[dict]:
     from .. import db
 
     # real reports only: the sample (demo) reports must never change the AQI on the map
     return db.rows("SELECT lat, lon FROM reports WHERE status != 'rejected' AND COALESCE(ai_notes,'') != 'Seed report'")
 
 
-def field(la, lo, lat0, lon0, base):
+def field(la: float, lo: float, lat0: float, lon0: float, base: float) -> float:
     """Estimated AQI at a point when the live grid is unavailable: today's AQI with gentle variation,
     a rise near citizen reports and a cleaner park belt. The map labels this as an estimate."""
     from .. import db
@@ -698,7 +699,7 @@ def field(la, lo, lat0, lon0, base):
 _st_cache: dict = {}
 
 
-def stations(lat, lon, radius_deg=0.45):
+def stations(lat: float, lon: float, radius_deg: float = 0.45) -> dict:
     """Ground monitoring stations near the user, from the World Air Quality Index project (needs a free WAQI_TOKEN).
 
     WAQI reports each station on the US-EPA AQI scale, so values are labelled that way.

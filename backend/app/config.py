@@ -26,7 +26,7 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 GROQ_VISION_MODEL = os.getenv("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct").strip()
 
 
-def _num(name):
+def _num(name: str) -> float | None:
     v = os.getenv(name, "").strip()
     try:
         return float(v) if v else None

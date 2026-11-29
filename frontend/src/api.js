@@ -87,6 +87,7 @@ export function useApi(path, { deps = [], skip = false } = {}) {
     }
   }, [path, skip])
 
+  // `deps` lets a page reload this data when something else changes (e.g. the location).
   useEffect(() => { load() }, [load, ...deps]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The server answered instantly without AI (ai_pending) and is writing the AI version now:

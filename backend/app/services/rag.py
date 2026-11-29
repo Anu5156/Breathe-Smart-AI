@@ -63,11 +63,11 @@ STOP = {
 _index = None
 
 
-def _tok(text):
+def _tok(text: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9\.]+", text.lower()) if w not in STOP and len(w) > 1]
 
 
-def _load():
+def _load() -> dict:
     chunks = []
     for f in sorted(KB_DIR.glob("*.md")):
         text = f.read_text()
@@ -97,7 +97,7 @@ def _load():
     return {"chunks": chunks, "idf": idf, "avgdl": avgdl}
 
 
-def search(query, k=3):
+def search(query: str, k: int = 3) -> list[dict]:
     """Top `k` knowledge-base passages for a query (BM25)."""
     global _index
     if _index is None:
@@ -121,7 +121,7 @@ def search(query, k=3):
     ]
 
 
-def documents():
+def documents() -> list[dict]:
     """List of knowledge-base documents with their sources."""
     global _index
     if _index is None:

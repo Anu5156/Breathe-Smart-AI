@@ -22,7 +22,7 @@ PROMPT = (
 )
 
 
-def classify(image_bytes, mime, hint=None):
+def classify(image_bytes: bytes, mime: str, hint: str | None = None) -> dict:
     """Label a report photo (burning, dust, ...) with a confidence and evidence."""
     if llm.available():
         try:
@@ -35,7 +35,7 @@ def classify(image_bytes, mime, hint=None):
     return _fallback(image_bytes, hint)
 
 
-def _fallback(image_bytes, hint):
+def _fallback(image_bytes: bytes, hint: str) -> dict:
     """Grey/dark low-saturation pixel share as a crude smoke signal (offline demo only)."""
     try:
         from PIL import Image

@@ -22,13 +22,13 @@ MODE_PROFILE = {
 UA = {"User-Agent": "BreatheSmartAI/1.0 (student hackathon project)"}
 
 
-def _km(a, b, c, d):
+def _km(a: float, b: float, c: float, d: float) -> float:
     p1, p2 = math.radians(a), math.radians(c)
     x = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(d - b) / 2) ** 2
     return 2 * 6371 * math.asin(math.sqrt(x))
 
 
-def _candidates(q, near):
+def _candidates(q: str, near: tuple) -> list[dict]:
     """Up to ~20 matches for a place name from three free geocoders, biased to the user's area."""
     out = []
     reqs = []
@@ -99,7 +99,7 @@ def _candidates(q, near):
     return out
 
 
-def geocode(q, near=None):
+def geocode(q: str, near: tuple | None = None) -> dict | None:
     """Place name -> best match, preferring places near the user (there are many 'Harohalli's in Karnataka).
 
     Returns the chosen place plus up to 4 other matches the user can switch to.
@@ -126,7 +126,7 @@ def geocode(q, near=None):
     return {"lat": best["lat"], "lon": best["lon"], "name": best["name"], "km": best["km"], "alternatives": alts}
 
 
-def reverse_geocode(lat, lon):
+def reverse_geocode(lat: float, lon: float) -> dict | None:
     """Coordinates -> 'Area, City'. OpenStreetMap Nominatim first, Photon (OpenStreetMap, keyless) as backup."""
     try:
         r = httpx.get(
@@ -176,7 +176,7 @@ def reverse_geocode(lat, lon):
     return None
 
 
-def _osrm(a, b, profile):
+def _osrm(a: dict, b: dict, profile: str) -> list[dict]:
     url = (
         f"https://routing.openstreetmap.de/{PROFILES[profile]}/route/v1/driving/"
         f"{a['lon']},{a['lat']};{b['lon']},{b['lat']}"
@@ -192,7 +192,7 @@ def _osrm(a, b, profile):
     return out
 
 
-def _synthetic(a, b):
+def _synthetic(a: dict, b: dict) -> list[dict]:
     """Offline fallback: three plausible paths bending around the straight line."""
     out = []
     dist = _hav(a["lat"], a["lon"], b["lat"], b["lon"])
@@ -211,7 +211,7 @@ def _synthetic(a, b):
     return out
 
 
-def _hav(la1, lo1, la2, lo2):
+def _hav(la1: float, lo1: float, la2: float, lo2: float) -> float:
     r = 6371
     p1, p2 = math.radians(la1), math.radians(la2)
     dp, dl = p2 - p1, math.radians(lo2 - lo1)
@@ -219,7 +219,9 @@ def _hav(la1, lo1, la2, lo2):
     return 2 * r * math.asin(math.sqrt(h))
 
 
-def compare(a, b, mode="petrol_car", home_lat=None, home_lon=None):
+def compare(
+    a: dict, b: dict, mode: str = "petrol_car", home_lat: float | None = None, home_lon: float | None = None
+) -> dict:
     """Road routes between two places ranked by exposure, with time and CO2 for each mode."""
     profile = MODE_PROFILE.get(mode, "car")
     simulated = False

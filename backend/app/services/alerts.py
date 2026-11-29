@@ -24,7 +24,7 @@ RULES = [
 ]
 
 
-def evaluate(lat, lon, use_llm=False):
+def evaluate(lat: float, lon: float, use_llm: bool = False) -> dict:
     """Check the J1-J15 alert rules for a location; optionally let the AI word the messages."""
     cur = airdata.current(lat, lon)
     fc = forecaster.forecast(lat, lon)
@@ -34,7 +34,7 @@ def evaluate(lat, lon, use_llm=False):
     pm25 = next((p["value"] for p in cur["pollutants"] if p["key"] == "pm2_5"), 0)
     alerts = []
 
-    def add(code, sev, title, body, audience="Family", facts=None):
+    def add(code: str, sev: str, title: str, body: str, audience: str = "Family", facts: dict | None = None) -> None:
         if code not in prefs.get("enabled", []):
             return
         if use_llm and facts is not None:

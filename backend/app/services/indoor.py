@@ -17,13 +17,13 @@ SOURCES = {
 }
 
 
-def steady_indoor(c_out, volume=40, ach=0.6, cadr=0, source="none"):
+def steady_indoor(c_out: float, volume: float = 40, ach: float = 0.6, cadr: float = 0, source: str = "none") -> float:
     """Steady-state indoor PM2.5 from the single-zone mass balance above."""
     s = SOURCES.get(source, 0)
     return (P * ach * c_out + s / volume) / (ach + K + cadr / volume)
 
 
-def purifier_size(volume, target_ach=5):
+def purifier_size(volume: float, target_ach: float = 5) -> dict:
     """Minimum purifier CADR for a room (volume × target air changes per hour)."""
     cadr_m3h = volume * target_ach
     return {
@@ -36,7 +36,7 @@ def purifier_size(volume, target_ach=5):
     }
 
 
-def window_plan(hourly, indoor_pm25):
+def window_plan(hourly: list[dict], indoor_pm25: float) -> dict:
     """For each hour, recommend open/closed by comparing forecast outdoor PM2.5 to indoor level."""
     plan = []
     for h in hourly[:24]:
@@ -57,7 +57,7 @@ def window_plan(hourly, indoor_pm25):
     }
 
 
-def filter_due(filter_hours, avg_pm25, rated_hours=4000):
+def filter_due(filter_hours: float, avg_pm25: float, rated_hours: float = 4000) -> dict:
     """Remaining filter life, weighted by how polluted the air has been."""
     load = filter_hours * (avg_pm25 / 100)
     remaining = max(rated_hours - load, 0)
@@ -69,7 +69,7 @@ def filter_due(filter_hours, avg_pm25, rated_hours=4000):
     }
 
 
-def co2_advice(co2, outdoor_aqi):
+def co2_advice(co2: float | None, outdoor_aqi: float) -> str | None:
     """Ventilation advice from indoor CO2 and outdoor AQI."""
     if co2 is None:
         return None
@@ -140,7 +140,7 @@ PLANTS_NOTE = (
 )
 
 
-def _with(base, change, volume):
+def _with(base: dict, change: dict, volume: float) -> dict:
     """Model inputs after applying one hack to the baseline."""
     cfg = dict(base)
     if "ach" in change:
@@ -154,18 +154,18 @@ def _with(base, change, volume):
     return cfg
 
 
-def _daily(source):
+def _daily(source: str | None) -> float:
     """Average emission over the day (µg/h) for a source that runs SOURCE_HOURS a day."""
     return SOURCES.get(source, 0) * SOURCE_HOURS.get(source, 0) / 24
 
 
-def _level(c_out, volume, cfg, extra=None):
+def _level(c_out: float, volume: float, cfg: dict, extra: str | None = None) -> float:
     """Indoor PM2.5 for a configuration, optionally with an extra indoor source (e.g. incense)."""
     s = _daily(cfg["source"]) * cfg.get("source_scale", 1) + _daily(extra)
     return (P * cfg["ach"] * c_out + s / volume) / (cfg["ach"] + K + cfg["cadr"] / volume)
 
 
-def hacks(c_out, volume=40, cooking_fuel="lpg"):
+def hacks(c_out: float, volume: float = 40, cooking_fuel: str = "lpg") -> dict:
     """Indoor PM2.5 before and after each hack for a room of `volume` m³ at outdoor PM2.5 `c_out`."""
     base = {"ach": LEAKY_ACH, "cadr": 0, "source": COOKING_SOURCE.get(cooking_fuel, "cooking_lpg")}
     before = _level(c_out, volume, base)

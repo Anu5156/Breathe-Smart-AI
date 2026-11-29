@@ -86,7 +86,7 @@ export default function Family() {
         <Panel title="Family safety dashboard"
                note={risk.data ? `Air now: AQI ${risk.data.aqi} (${risk.data.band.name})${risk.data.today_aqi != null ? ` · today's daytime average ${risk.data.today_aqi}, worst hour ${risk.data.today_peak}` : ''}` : ''}
                action={samples.length > 0 && (asking === 'samples'
-                 ? <div className="row" style={{ gap: 6 }}><span style={{ fontSize: 13.5 }}>Remove {samples.map((m) => m.name).join(', ')}?</span><button className="btn danger sm" onClick={removeSamples} autoFocus>Remove</button><button className="btn quiet sm" onClick={() => setAsking(null)}>Cancel</button></div>
+                 ? <div className="row gap-6"><span className="text-135">Remove {samples.map((m) => m.name).join(', ')}?</span><button className="btn danger sm" onClick={removeSamples} autoFocus>Remove</button><button className="btn quiet sm" onClick={() => setAsking(null)}>Cancel</button></div>
                  : <button className="btn ghost sm" onClick={() => setAsking('samples')}>Remove sample family</button>)}>
           {risk.error && <ErrorBox error={risk.error} retry={risk.reload} />}
           {!risk.data ? <Skeleton h={300} /> : (
@@ -94,15 +94,15 @@ export default function Family() {
               {risk.data.members.map((m, i) => (
                 <div key={m.member.id} className="member">
                   <div className="avatar" style={{ background: COLORS[i % COLORS.length] }}>{m.name[0]}</div>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="row" style={{ gap: 8 }}><b>{m.name}</b>{m.sample && <span className="chip">Sample</span>}<span className="faint">{m.member.relation}, {m.member.age} · {m.mode_label}{m.member.conditions && m.member.conditions !== 'none' ? ` · ${m.member.conditions}` : ''}</span></div>
+                  <div className="min-w-0">
+                    <div className="row gap-8"><b>{m.name}</b>{m.sample && <span className="chip">Sample</span>}<span className="faint">{m.member.relation}, {m.member.age} · {m.mode_label}{m.member.conditions && m.member.conditions !== 'none' ? ` · ${m.member.conditions}` : ''}</span></div>
                     <div className="meter mt-s" aria-label={`Risk ${m.score} of 100`}><b style={{ left: `${m.score}%` }} /></div>
-                    <div className="mt-s" style={{ fontSize: 14 }}><b>Risk {m.score}/100 ({m.level})</b> · {m.outdoor_ok ? 'OK to go out now' : 'Stay in for now'} · {m.mask}</div>
-                    <div className="faint" style={{ fontSize: 12.5 }}>Why: {(m.why || []).join(' × ')} → today's dose {m.dose_today} AQI-hours</div>
+                    <div className="mt-s text-14"><b>Risk {m.score}/100 ({m.level})</b> · {m.outdoor_ok ? 'OK to go out now' : 'Stay in for now'} · {m.mask}</div>
+                    <div className="faint text-125">Why: {(m.why || []).join(' × ')} → today’s dose {m.dose_today} AQI-hours</div>
                   </div>
                   {asking === m.member.id ? (
-                    <div className="row" style={{ gap: 6 }} role="group" aria-label={`Confirm removing ${m.name}`}>
-                      <span style={{ fontSize: 13.5 }}>Remove {m.name}?</span>
+                    <div className="row gap-6" role="group" aria-label={`Confirm removing ${m.name}`}>
+                      <span className="text-135">Remove {m.name}?</span>
                       <button className="btn danger sm" onClick={() => remove(m.member)} autoFocus>Remove</button>
                       <button className="btn quiet sm" onClick={() => setAsking(null)}>Cancel</button>
                     </div>
@@ -138,7 +138,7 @@ export default function Family() {
           {exp.data && <ExposureNotes rows={exp.data.rows} />}
           {win.data && (
             <div className="mt">
-              <b style={{ fontSize: 14 }}>Best outdoor windows</b>
+              <b className="text-14">Best outdoor windows</b>
               <div className="row mt-s">{win.data.best.map((w) => <span key={w.start} className="chip ok">{dayWord(w.start)} {hhmm(w.start)}–{String((+hhmm(w.end).slice(0, 2) + 1) % 24).padStart(2, '0')}:00 · AQI {w.avg_aqi}</span>)}</div>
             </div>
           )}
@@ -163,9 +163,9 @@ export default function Family() {
                     </div>
                   ))}
                 </div>
-                <b style={{ fontSize: 14 }}>Safety checklist</b>
+                <b className="text-14">Safety checklist</b>
                 <ul className="stack" style={{ paddingLeft: 0, listStyle: 'none', margin: '8px 0', gap: 6 }}>
-                  {p.checklist.map((c) => <li key={c}><label className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><input type="checkbox" style={{ marginTop: 4 }} /> {c}</label></li>)}
+                  {p.checklist.map((c) => <li key={c}><label className="row nowrap top"><input type="checkbox" style={{ marginTop: 4 }} /> {c}</label></li>)}
                 </ul>
                 <p className="faint">{p.why}</p>
               </Panel>
@@ -202,7 +202,7 @@ function MemberForm({ m, onSave, onCancel }) {
   const [f, setF] = useState(m)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'number' ? +e.target.value : e.target.value })
   return (
-    <Panel title={f.id ? `Edit ${f.name}` : 'Add a family member'} className="flat" style={{ marginBottom: 18 }}>
+    <Panel title={f.id ? `Edit ${f.name}` : 'Add a family member'} className="flat mb-18">
       <div className="grid g4">
         <label className="field">Name<input value={f.name} onChange={set('name')} autoFocus /></label>
         <label className="field">Relation<input value={f.relation} onChange={set('relation')} placeholder="son, mother…" /></label>

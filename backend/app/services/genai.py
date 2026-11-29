@@ -4,8 +4,10 @@ with a deterministic fallback so the app works without a key."""
 import json
 import re
 import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
+from typing import Any
 
 from .. import db
 from . import airdata, forecaster, impact, indoor, iot, llm, rag, risk
@@ -13,13 +15,13 @@ from . import airdata, forecaster, impact, indoor, iot, llm, rag, risk
 _tl = threading.local()
 
 
-def _ai():
+def _ai() -> bool:
     """AI is used unless this thread asked for the instant offline version (see offline())."""
     return llm.available() and not getattr(_tl, "off", False)
 
 
 @contextmanager
-def offline():
+def offline() -> Iterator[None]:
     """Run a generator without calling the AI: used to answer instantly while the AI version is prepared."""
     _tl.off = True
     try:
@@ -34,7 +36,7 @@ SYSTEM = (
 )
 
 
-def language_name():
+def language_name() -> str:
     """Name of the language chosen in Settings (for AI answers)."""
     return llm.LANG_NAMES.get(db.get_setting("profile", {}).get("language", "en"), "English")
 
@@ -42,7 +44,7 @@ def language_name():
 _lang = language_name
 
 
-def _ask(task, facts, shape, temperature=0.5):
+def _ask(task: str, facts: dict, shape: str, temperature: float = 0.5) -> Any:
     prompt = (
         f"Task: {task}\nWrite all user-facing text in {_lang()}.\n\n"
         f"Facts (JSON):\n{json.dumps(facts, default=str)[:12000]}\n\n"
@@ -51,12 +53,12 @@ def _ask(task, facts, shape, temperature=0.5):
     return llm.generate(prompt, system=SYSTEM, json_mode=True, temperature=temperature)
 
 
-def _hhmm(t):
+def _hhmm(t: str) -> str:
     return str(t)[11:16]
 
 
 # ------------------------------------------------------------- daily brief (dashboard)
-def daily_brief(lat, lon):
+def daily_brief(lat: float, lon: float) -> dict:
     """Short summary of today's air with three actions."""
     cur = airdata.current(lat, lon)
     fc = forecaster.forecast(lat, lon)
@@ -104,7 +106,7 @@ def daily_brief(lat, lon):
 
 
 # ------------------------------------------------------------- family guardian
-def family_plans(lat, lon):
+def family_plans(lat: float, lon: float) -> dict:
     """Daily protection plan for each family member."""
     fr = risk.family_risk(lat, lon)
     win = forecaster.clean_windows(lat, lon, 2, 6, 20)
@@ -194,7 +196,7 @@ def family_plans(lat, lon):
 
 
 # ------------------------------------------------------------- routine planner
-def daily_plan(lat, lon, prefs):
+def daily_plan(lat: float, lon: float, prefs: dict) -> dict:
     """Pollution-aware, low-emission routine for the next day with impact numbers."""
     fc = forecaster.forecast(lat, lon)
     win = forecaster.clean_windows(lat, lon, int(prefs.get("exercise_minutes", 45)) // 60 or 1, 5, 21)
@@ -291,7 +293,7 @@ def daily_plan(lat, lon, prefs):
 
 
 # ------------------------------------------------------------- indoor plan
-def indoor_plan(lat, lon):
+def indoor_plan(lat: float, lon: float) -> dict:
     """7-day indoor air improvement plan with estimated PM2.5 drops."""
     st = iot.latest(lat, lon)
     fc = forecaster.forecast(lat, lon)
@@ -362,7 +364,7 @@ def indoor_plan(lat, lon):
 
 
 # ------------------------------------------------------------- impact explainer
-def explain_impact(result, changes):
+def explain_impact(result: dict, changes: dict) -> dict:
     """Plain-language explanation of a what-if result."""
     if _ai():
         try:
@@ -386,7 +388,7 @@ def explain_impact(result, changes):
 
 
 # ------------------------------------------------------------- community coordinator
-def community_summary():
+def community_summary() -> dict:
     """Summary of local reports with suggested community actions and a post."""
     reps = db.rows("SELECT kind, description, status, created_at FROM reports ORDER BY created_at DESC LIMIT 40")
     camps = db.rows("SELECT title, date, volunteers, goal FROM campaigns")
@@ -460,7 +462,7 @@ QUIZ_BANK = [
 ]
 
 
-def quiz(topic="air pollution basics", n=5):
+def quiz(topic: str = "air pollution basics", n: int = 5) -> dict:
     """Multiple-choice questions on a topic."""
     if _ai():
         try:
@@ -477,7 +479,7 @@ def quiz(topic="air pollution basics", n=5):
     return {"questions": QUIZ_BANK[:n], "mode": "offline"}
 
 
-def live_context(lat=None, lon=None):
+def live_context(lat: None = None, lon: None = None) -> dict:
     """What the user is living in right now: place, air and weather. Lets the AI answer "today / here" questions."""
     loc = db.location()
     lat = lat if lat is not None else loc["lat"]
@@ -502,7 +504,7 @@ def live_context(lat=None, lon=None):
     return ctx
 
 
-def tutor(question, level="school"):
+def tutor(question: str, level: str = "school") -> dict:
     """Answer a learning question using today's live weather and air."""
     passages = rag.search(question, k=3)
     live = live_context()
@@ -537,7 +539,9 @@ def tutor(question, level="school"):
     }
 
 
-def _live_line(live):
+def _live_line(
+    live: dict,
+) -> str:
     w, a = (live.get("weather") or {}), live.get("air_now") or {}
     n, t = w.get("now") or {}, w.get("today") or {}
     bits = []
@@ -555,7 +559,7 @@ def _live_line(live):
 
 
 # ------------------------------------------------------------- coach + news
-def coach():
+def coach() -> dict:
     """One motivating habit tip based on recent check-ins."""
     days = db.rows("SELECT habit, COUNT(*) n FROM checkins WHERE day >= date('now','-7 day') GROUP BY habit")
     pts = db.one("SELECT COALESCE(SUM(points),0) p FROM ledger")["p"]
@@ -578,7 +582,7 @@ def coach():
     }
 
 
-def alert_text(code, facts):
+def alert_text(code: str, facts: dict) -> str | None:
     """LLM writes the alert body in the user's language; template otherwise."""
     if _ai():
         try:

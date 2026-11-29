@@ -89,7 +89,7 @@ MODE_WATCH = {
 }
 
 
-def guidance(lat, lon):
+def guidance(lat: float, lon: float) -> dict:
     """Emergency numbers, danger signs and actions for today's AQI."""
     now = airdata.now(lat, lon)
     aqi = int(now.get("aqi") or 0)
@@ -124,7 +124,7 @@ def guidance(lat, lon):
     }
 
 
-def _km(a, b, c, d):
+def _km(a: float, b: float, c: float, d: float) -> float:
     r = 6371
     p1, p2 = math.radians(a), math.radians(c)
     x = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(d - b) / 2) ** 2
@@ -134,7 +134,7 @@ def _km(a, b, c, d):
 _hcache: dict = {}
 
 
-def hospitals(lat, lon, radius_m=8000, limit=8):
+def hospitals(lat: float, lon: float, radius_m: int = 8000, limit: int = 8) -> dict:
     """Nearest hospitals and clinics from OpenStreetMap (Overpass), cached."""
     key = (round(lat, 2), round(lon, 2))
     hit = _hcache.get(key)

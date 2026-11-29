@@ -16,7 +16,7 @@ ROOMS = [
 ]
 
 
-def _simulated_reading(room, out_pm25, hour):
+def _simulated_reading(room: dict, out_pm25: float, hour: int) -> dict:
     dev = db.one("SELECT * FROM devices WHERE room=? AND kind='purifier'", (room["room"],))
     cadr = 300 if dev and dev["state"] == "on" else 0
     src = room["source"]
@@ -42,7 +42,7 @@ def _simulated_reading(room, out_pm25, hour):
     }
 
 
-def latest(lat, lon):
+def latest(lat: float, lon: float) -> dict:
     """Latest reading per room (live sensors, else the model) with ratios and advice."""
     cur = airdata.current(lat, lon)
     out_pm25 = next((p["value"] for p in cur["pollutants"] if p["key"] == "pm2_5"), 100)
@@ -76,7 +76,7 @@ def latest(lat, lon):
     }
 
 
-def classify_source(r):
+def classify_source(r: dict) -> str:
     """Rule classifier on the sensor signature (E8 extension)."""
     pm, co2 = r.get("pm25") or 0, r.get("co2") or 0
     if r["room"] == "Kitchen" and pm > 150:
@@ -88,7 +88,7 @@ def classify_source(r):
     return "outdoor infiltration"
 
 
-def run_automation(rooms):
+def run_automation(rooms: list[dict]) -> list[dict]:
     """Turn purifiers and exhaust fans on or off from room readings."""
     actions = []
     for r in rooms:
@@ -104,7 +104,7 @@ def run_automation(rooms):
     return actions
 
 
-def ingest(data):
+def ingest(data: dict) -> dict:
     """Save one sensor reading."""
     db.execute(
         "INSERT INTO iot_readings(device, room, pm25, pm10, co2, temp, humidity, created_at) VALUES(?,?,?,?,?,?,?,?)",
@@ -122,7 +122,7 @@ def ingest(data):
     return {"ok": True}
 
 
-def calibration(lat, lon):
+def calibration(lat: float, lon: float) -> list[dict]:
     """Compare each live device with the outdoor model when windows are open (I/O ratio drift check)."""
     rows = db.rows("SELECT room, AVG(pm25) pm25, COUNT(*) n FROM iot_readings GROUP BY room")
     out = airdata.current(lat, lon)
