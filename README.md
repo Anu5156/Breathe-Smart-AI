@@ -132,11 +132,26 @@ flowchart TD
 - **Intelligent Cache Warming**: Pre-warms atmospheric forecasts and local training datasets asynchronously on startup, ensuring initial user page loads render immediately.
 
 ### D. Testing & Validation
-- **Deterministic Verification Suite**: Quick verification command tests imports, database tables, and service integrity without external dependencies:
+- **Automated Comprehensive Test Suite**: 37 unit and integration tests across 11 test modules covering all mathematical models, API endpoints, physics equations, security invariants, accessibility compliance, and ML algorithms:
   ```bash
-  python -c "from app.services import agents, airdata, forecaster, llm; print('All core services functional!')"
+  # Run all 37 tests with verbose output and coverage
+  pytest -v --cov=app --cov-report=term-missing
   ```
-- **Simulated Demonstration Mode (`FORCE_SIMULATED=1`)**: The platform includes a complete deterministic simulation engine. Setting `FORCE_SIMULATED=1` runs the full system with synthetic, realistic diurnal pollution curves, enabling comprehensive offline end-to-end evaluation with zero internet or API key requirements.
+- **Modular Test Coverage**:
+  - `tests/test_airdata.py`: CPCB piecewise breakpoint calculations, pollutant sub-indices, and cigarette intake math.
+  - `tests/test_forecaster.py`: Lag/cyclical feature engineering and `IsolationForest` anomaly spike detection.
+  - `tests/test_indoor.py`: Single-zone mass-balance differential equations, CADR room sizing, and aeration scheduling.
+  - `tests/test_risk.py`: Pediatric, geriatric, and asthmatic risk models, cumulative dose integration, and N95 triggers.
+  - `tests/test_routes.py`: Haversine distance, OSRM profile routing, and spatial pollution exposure integration.
+  - `tests/test_impact.py`: Multimodal emission accounting, What-If lifestyle interventions, and green ledger audit.
+  - `tests/test_agents.py`: Supervisor tool declaration schemas and deterministic offline fallback execution.
+  - `tests/test_alerts.py`: Complete J1–J15 dynamic rules engine validation.
+  - `tests/test_security.py`: SQL injection parameterization validation, zero-secret repository audit, circuit-breaker isolation, and path traversal protection.
+  - `tests/test_accessibility.py`: WCAG 2.1 AA compliance (1.4.1 non-color reliance, redundant labels, 7-language registry, screen-reader readiness).
+  - `tests/test_efficiency.py`: Sub-50ms BM25 in-memory RAG retrieval latency and connection pool cleanup.
+  - `tests/test_api.py`: FastAPI `TestClient` integration for all primary REST endpoints (`/api/health/ai`, `/api/alerts`, `/api/indoor/purifier`, `/api/smartcity`).
+- **Continuous Integration (CI)**: Automated GitHub Actions pipeline (`.github/workflows/ci.yml`) runs Ruff linting and the full test suite with coverage reporting on every commit.
+- **Simulated Demonstration Mode (`FORCE_SIMULATED=1`)**: Complete deterministic offline simulation engine enabling full functionality without internet or external API keys.
 - **Live Health Diagnostics**: The `/api/health/ai` endpoint provides real-time visibility into provider connectivity, model availability, and circuit-breaker status.
 
 ### E. Accessibility
