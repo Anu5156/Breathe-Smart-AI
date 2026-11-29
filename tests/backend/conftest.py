@@ -16,7 +16,7 @@ os.environ["FORCE_SIMULATED"] = "1"
 os.environ.setdefault("DEFAULT_LAT", "12.9716")
 os.environ.setdefault("DEFAULT_LON", "77.5946")
 os.environ.setdefault("DEFAULT_CITY", "Bengaluru")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "import app" works from any folder
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))  # so "import app" works from any folder
 
 import pytest  # noqa: E402
 

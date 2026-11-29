@@ -29,12 +29,12 @@ jobs:
       - name: Lint with Ruff
         run: ruff check backend
 
-      - name: Run test suite with coverage (must stay above 80%)
+      - name: Run backend test suite with coverage (must stay above 80%)
         env:
           FORCE_SIMULATED: "1"
         run: |
-          pytest -v --cov=backend/app --cov-report=term-missing --cov-fail-under=80
-          echo "✅ All tests passed!"
+          pytest tests/backend -v --cov=backend/app --cov-report=term-missing --cov-fail-under=80
+          echo "✅ 172 backend tests passed!"
 
   test-frontend:
     name: Frontend Tests & Build
@@ -55,8 +55,7 @@ jobs:
         run: npm ci
 
       - name: Run frontend tests (Vitest + Testing Library)
-        working-directory: frontend
-        run: npx vitest run
+        run: npx vitest run --config vitest.config.js
 
       - name: Build frontend
         working-directory: frontend

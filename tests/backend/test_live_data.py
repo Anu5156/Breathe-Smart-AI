@@ -2,7 +2,7 @@
 import pandas as pd
 
 from app.services import airdata, geoip, weather
-from tests.conftest import FakeResponse
+from tests.backend.conftest import FakeResponse
 
 
 def _hourly(n=72):

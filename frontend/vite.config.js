@@ -1,15 +1,16 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import path from 'path'
+import { fileURLToPath } from 'url'
 
-// 127.0.0.1, not localhost: on Windows, Node resolves localhost to IPv6 (::1) but uvicorn listens on IPv4
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const API = process.env.VITE_API_URL || 'http://127.0.0.1:8000'
 const isTesting = process.env.VITEST !== undefined
 
 export default defineConfig({
   plugins: [
     react(),
-    // Offline Protection Mode: skip PWA plugin during tests (it causes worker errors in jsdom)
     ...(!isTesting ? [VitePWA({
       registerType: 'autoUpdate',
       manifest: {
@@ -26,8 +27,6 @@ export default defineConfig({
       }
     })] : []),
   ],
-  // Pre-bundle every library up front. Pages are lazy-loaded, so without this Vite discovers
-  // recharts/leaflet/markdown on first visit and reloads the whole page to re-optimise.
   optimizeDeps: {
     include: ['react', 'react-dom', 'react-dom/client', 'react-router-dom', 'recharts', 'leaflet',
       'react-leaflet', 'react-markdown', 'lucide-react']
@@ -35,22 +34,24 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: { '/api': API, '/uploads': API },
-    // Compile all pages when the dev server starts, not when you first click them
     warmup: { clientFiles: ['./src/App.jsx', './src/pages/*.jsx'] }
   },
   preview: { port: 4173, proxy: { '/api': API, '/uploads': API } },
 
-  // ── Vitest ───────────────────────────────────────────────────────────────
+  // ── Vitest: tests live in frontend/tests/ ────────────────────────────────
   test: {
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.js'],
-    include: ['src/**/*.test.{js,jsx}'],
+    include: ['tests/**/*.test.{js,jsx}'],
+    alias: {
+      '@': path.join(__dirname, 'src'),
+    },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/**/*.{js,jsx}'],
-      exclude: ['src/main.jsx', 'src/**/*.test.*'],
+      exclude: ['src/main.jsx'],
     },
   },
 })

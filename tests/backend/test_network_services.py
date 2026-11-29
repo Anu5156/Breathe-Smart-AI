@@ -1,6 +1,6 @@
 """Place names, routing and news collection with a fake internet."""
 from app.services import news, routes
-from tests.conftest import FakeResponse
+from tests.backend.conftest import FakeResponse
 
 
 def test_reverse_geocode_falls_back_to_photon(net):

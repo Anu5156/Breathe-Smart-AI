@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, BANDS, bandOf, hhmm, titleCase } from './api'
+import { api, BANDS, bandOf, hhmm, titleCase } from '@/api'
 
 describe('AQI bands (CPCB)', () => {
   it('maps AQI values to the right band', () => {
