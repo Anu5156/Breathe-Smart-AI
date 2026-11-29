@@ -6,7 +6,6 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime
 
-import httpx
 
 from .. import db
 from . import airdata, forecaster, impact, indoor, iot, llm, rag, risk
@@ -342,27 +341,6 @@ def coach():
             "stretch_goal": "Two car-free days next week.", "mode": "offline"}
 
 
-def news(city):
-    try:
-        r = httpx.get("https://news.google.com/rss/search", params={"q": f"{city} air pollution AQI", "hl": "en-IN", "gl": "IN", "ceid": "IN:en"},
-                      timeout=8, headers={"User-Agent": "Mozilla/5.0"})
-        import xml.etree.ElementTree as ET
-        items = [{"title": i.findtext("title"), "link": i.findtext("link"), "date": i.findtext("pubDate")}
-                 for i in ET.fromstring(r.text).iter("item")][:8]
-    except Exception:
-        items = []
-    if not items:
-        return {"items": [], "summary": "News feed unavailable right now (no internet).", "mode": "offline"}
-    if _ai():
-        try:
-            s = llm.generate("Summarise these local air pollution headlines in 3 bullets for a family; mention any official "
-                             f"advisory or GRAP stage. Reply in {_lang()}.\n" + "\n".join(i["title"] for i in items))
-            return {"items": items, "summary": s, "mode": llm.last_provider()}
-        except llm.LLMUnavailable:
-            pass
-    return {"items": items, "summary": "Latest headlines below. Add a Gemini key for an AI summary.", "mode": "offline"}
-
-
 def alert_text(code, facts):
     """LLM writes the alert body in the user's language; template otherwise."""
     if _ai():
@@ -372,12 +350,3 @@ def alert_text(code, facts):
         except llm.LLMUnavailable:
             pass
     return None
-
-
-def emergency_guidance(aqi):
-    kb = rag.search("severe smog emergency stay indoors symptoms help", k=2)
-    return {"aqi": aqi, "active": aqi > 400,
-            "steps": ["Stay indoors; cancel outdoor exercise", "Close windows, run purifier on high in one shared room",
-                      "N95 only if you must go out", "Work and study from home if possible",
-                      "Seek care for breathlessness, chest pain or blue lips — dial 112 / 108"],
-            "sources": kb}

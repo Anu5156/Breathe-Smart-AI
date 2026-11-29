@@ -132,7 +132,7 @@ flowchart TD
 - **Intelligent Cache Warming**: Pre-warms atmospheric forecasts and local training datasets asynchronously on startup, ensuring initial user page loads render immediately.
 
 ### D. Testing & Validation
-- **119 automated tests** (111 backend + 8 frontend), ~66% backend line coverage. Every run uses a temporary database and cache, simulated air data and no AI calls, so tests are fast (~15 s), repeatable and never touch your real data or keys.
+- **190 automated tests** (172 backend + 18 frontend), **87% backend line coverage**. Every run uses a temporary database and cache, simulated air data and no AI calls, so tests are fast (~15 s), repeatable and never touch your real data or keys.
   ```bash
   # backend (from the project root, with backend\.venv active)
   pytest --cov=backend/app --cov-report=term-missing
@@ -148,8 +148,11 @@ flowchart TD
   - `test_emergency.py`: 112/108 and danger signs always present, hospital list parsing and offline message.
   - `test_ai_fallback.py`: pages answer instantly without the AI and receive the AI version later; tutor uses live weather.
   - `test_endpoints.py`, `test_api.py`: every main GET/POST endpoint, chat, offline route comparison, photo report + verification.
+  - `test_llm.py`, `test_ai_features.py`: the Groq client (text, JSON, tool calling, vision, bad key, rate limit) and every AI feature with a fake model, including the offline fallback.
+  - `test_live_data.py`, `test_network_services.py`: parsing of Open-Meteo, the AQI grid, WAQI stations, IP location, place search, routing and news feeds with a fake internet.
+  - `test_endpoints_actions.py`: settings, location detect (bad input rejected, coarse-location privacy), habits, devices, campaigns, admin roles, CSV exports.
   - `test_security.py`, `test_accessibility.py`, `test_efficiency.py`, `test_indoor.py`, `test_impact.py`, `test_alerts.py`, `test_agents.py`, `test_routes.py`.
-- **Frontend** (`frontend/src/api.test.js`, Vitest): AQI band mapping, formatting helpers, API error messages.
+- **Frontend** (Vitest + Testing Library): `src/api.test.js` (AQI bands, helpers, API error messages) and `src/components/ui.test.jsx` (AQI pill text label, AI/offline tag, error box announced to screen readers with retry).
 - **Continuous Integration (CI)**: Automated GitHub Actions pipeline (`.github/workflows/ci.yml`) runs Ruff linting and the full test suite with coverage reporting on every commit.
 - **Simulated Demonstration Mode (`FORCE_SIMULATED=1`)**: Complete deterministic offline simulation engine enabling full functionality without internet or external API keys.
 - **Live Health Diagnostics**: The `/api/health/ai` endpoint provides real-time visibility into provider connectivity, model availability, and circuit-breaker status.

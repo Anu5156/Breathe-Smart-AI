@@ -25,7 +25,7 @@ test = [
 
 [tool.pytest.ini_options]
 minversion = "8.0"
-addopts = "-ra --tb=short"
+addopts = "-ra --tb=short -v"
 testpaths = ["backend/tests"]
 pythonpath = ["backend"]
 filterwarnings = [
