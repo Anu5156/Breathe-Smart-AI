@@ -168,9 +168,9 @@ flowchart TD
 ### 5.4 Automated Testing & Validation Framework
 - **208 Automated Tests**: **183 backend tests** (`pytest`) + **25 frontend tests** (`Vitest` + Testing Library), with **~87% backend line coverage** (CI enforces `>= 80%`).
 - **Isolated & Deterministic**: Every test run uses a temporary SQLite database and cache, `FORCE_SIMULATED=1`, and mocked HTTP/LLM fixtures—never touching real user data or live API keys.
-- **Consolidated Test Layout**:
+- **Colocated Test Layout**:
   ```text
-  tests/backend/     ← 183 pytest tests across 26 test files + conftest.py
+  backend/tests/     ← 183 pytest tests across 26 test files + conftest.py
   frontend/tests/    ← 25 Vitest tests (api.test.js, ui.test.jsx, useApi.test.jsx)
   ```
 - **What the Suites Cover**:
@@ -289,11 +289,11 @@ FORCE_SIMULATED=0                 # Set 1 to run offline with simulated air data
 ### Verification Runbook (Lint & Automated Tests)
 ```bash
 # Backend lint + format check (Ruff)
-ruff check backend tests
-ruff format --check backend tests
+ruff check backend
+ruff format --check backend
 
 # Backend test suite (183 tests) with coverage
-pytest tests/backend -v --cov=backend/app --cov-report=term-missing
+pytest backend/tests -v --cov=backend/app --cov-report=term-missing
 
 # Frontend lint (ESLint) + tests (25 tests) + production build
 cd frontend
@@ -337,6 +337,7 @@ breathesmart-ai/
 │   │   ├── kb/                # 8 Markdown knowledge-base files for BM25 RAG
 │   │   ├── routers/           # 8 modular API routers (system, air, assistant, family, indoor, lifestyle, community, admin)
 │   │   └── services/          # 17 domain services (agents, airdata, alerts, emergency, forecaster, genai, geoip, impact, indoor, iot, llm, news, rag, risk, routes, vision, weather)
+│   ├── tests/                 # Backend test suite (183 pytest tests, 26 files + conftest.py)
 │   └── requirements.txt       # Backend Python dependencies
 ├── frontend/
 │   ├── index.html             # App shell & splash screen
@@ -356,10 +357,6 @@ breathesmart-ai/
 │   ├── eslint.config.js       # ESLint rules (Recommended + React + Hooks)
 │   ├── package.json           # Frontend dependencies & scripts
 │   └── vite.config.js         # Vite + PWA + Vitest config + dev proxy
-├── tests/                     # Backend test suite in one folder (183 pytest tests)
-│   └── backend/
-│       ├── conftest.py        # Shared fixtures: temp DB/cache, fake AI, fake HTTP
-│       └── test_*.py          # 26 test modules covering services, endpoints, security & accessibility
 ├── iot/
 │   ├── esp32_air_sensor/      # ESP32 firmware (PMS5003, MH-Z19B, DHT22)
 │   └── simulator.py           # 4-room simulated sensor telemetry

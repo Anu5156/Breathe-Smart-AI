@@ -27,15 +27,15 @@ jobs:
           pip install ruff
 
       - name: Lint with Ruff
-        run: ruff check backend tests
+        run: ruff check backend
 
       - name: Check formatting with Ruff
-        run: ruff format --check backend tests
+        run: ruff format --check backend
 
       - name: Run backend tests with coverage (minimum 80%)
         env:
           FORCE_SIMULATED: "1"
-        run: pytest tests/backend -v --cov=backend/app --cov-report=term-missing --cov-fail-under=80
+        run: pytest backend/tests -v --cov=backend/app --cov-report=term-missing --cov-fail-under=80
 
   test-frontend:
     name: Frontend Tests & Build

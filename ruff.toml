@@ -22,7 +22,7 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-"tests/**" = ["E402", "ANN"]   # conftest sets environment variables first; test functions need no hints
+"backend/tests/**" = ["E402", "ANN"]   # conftest sets environment variables first; test functions need no hints
 
 [format]
 quote-style = "double"
