@@ -3,14 +3,63 @@
 BM25 keeps the project dependency-free and fully offline. Swap in embeddings (Gemini text-embedding,
 bge-small + Chroma) by replacing `search` if needed.
 """
+
 import math
 import re
 from collections import Counter
 
 from ..config import KB_DIR
 
-STOP = set("a an the and or of to in on for is are be it this that with as at by from can your you not do does "
-           "how what when why which who should i my me we our was were has have had will would about into".split())
+STOP = {
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "of",
+    "to",
+    "in",
+    "on",
+    "for",
+    "is",
+    "are",
+    "be",
+    "it",
+    "this",
+    "that",
+    "with",
+    "as",
+    "at",
+    "by",
+    "from",
+    "can",
+    "your",
+    "you",
+    "not",
+    "do",
+    "does",
+    "how",
+    "what",
+    "when",
+    "why",
+    "which",
+    "who",
+    "should",
+    "i",
+    "my",
+    "me",
+    "we",
+    "our",
+    "was",
+    "were",
+    "has",
+    "have",
+    "had",
+    "will",
+    "would",
+    "about",
+    "into",
+}
 _index = None
 
 
@@ -29,8 +78,16 @@ def _load():
             head, _, body = sec.partition("\n")
             body = body.strip()
             if body:
-                chunks.append({"doc": title, "section": head.strip(), "text": body, "source": source,
-                               "file": f.name, "tokens": _tok(head + " " + body + " " + title)})
+                chunks.append(
+                    {
+                        "doc": title,
+                        "section": head.strip(),
+                        "text": body,
+                        "source": source,
+                        "file": f.name,
+                        "tokens": _tok(head + " " + body + " " + title),
+                    }
+                )
     n = len(chunks)
     df = Counter()
     for c in chunks:
@@ -41,6 +98,7 @@ def _load():
 
 
 def search(query, k=3):
+    """Top `k` knowledge-base passages for a query (BM25)."""
     global _index
     if _index is None:
         _index = _load()
@@ -57,11 +115,14 @@ def search(query, k=3):
         if s > 0:
             scored.append((s, c))
     scored.sort(key=lambda x: -x[0])
-    return [{"doc": c["doc"], "section": c["section"], "text": c["text"], "source": c["source"],
-             "score": round(s, 2)} for s, c in scored[:k]]
+    return [
+        {"doc": c["doc"], "section": c["section"], "text": c["text"], "source": c["source"], "score": round(s, 2)}
+        for s, c in scored[:k]
+    ]
 
 
 def documents():
+    """List of knowledge-base documents with their sources."""
     global _index
     if _index is None:
         _index = _load()

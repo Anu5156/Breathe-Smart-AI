@@ -1,4 +1,5 @@
 """Unit tests for E7 Clean Route Planning and Spatial Exposure Scorer."""
+
 from app.services import routes
 
 

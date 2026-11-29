@@ -1,4 +1,5 @@
 """Unit tests for CPCB AQI Calculation, Breakpoints, and Atmospheric Data Processing."""
+
 import pandas as pd
 import pytest
 from app.services import airdata
@@ -58,8 +59,8 @@ def test_bands_mapping():
 
 def test_aqi_from_row():
     row = {
-        "pm2_5": 75.0,     # Moderate (AQI ~150)
-        "pm10": 40.0,      # Good
+        "pm2_5": 75.0,  # Moderate (AQI ~150)
+        "pm10": 40.0,  # Good
         "nitrogen_dioxide": 20.0,
         "ozone": 30.0,
         "sulphur_dioxide": 15.0,

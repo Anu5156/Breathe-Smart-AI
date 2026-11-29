@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Fan, Sparkles, Wind } from 'lucide-react'
+import { Fan, Lightbulb, Sparkles, Wind } from 'lucide-react'
 import { api, BANDS, bandOf, hhmm, useAction, useApi } from '../api'
 import { AiTag, ErrorBox, PageHead, Panel, SimTag, Skeleton, useToast } from '../components/ui'
 
@@ -9,6 +9,7 @@ export default function Indoor() {
   const plan = useAction(() => api('/api/indoor/plan', { method: 'POST' }))
   const [vol, setVol] = useState(40)
   const size = useApi(`/api/indoor/purifier?volume=${vol}`)
+  const hacks = useApi(`/api/indoor/hacks?volume=${vol}`)
   const toast = useToast()
   useEffect(() => { const id = setInterval(st.reload, 30000); return () => clearInterval(id) }, []) // eslint-disable-line
 
@@ -104,6 +105,8 @@ export default function Indoor() {
               <p className="muted mt-s">{size.data?.advice}</p>
             </Panel>
           </div>
+
+          <Hacks data={hacks.data} error={hacks.error} retry={hacks.reload} />
         </>
       )}
 
@@ -123,5 +126,35 @@ export default function Indoor() {
         </Panel>
       )}
     </>
+  )
+}
+
+/** Low-cost hacks, each with the indoor PM2.5 change worked out by the indoor air model. */
+function Hacks({ data, error, retry }) {
+  if (error) return <ErrorBox error={error} retry={retry} />
+  if (!data) return <Skeleton h={220} style={{ marginTop: 18 }} />
+  const c = data.combined_low_cost
+  return (
+    <Panel className="mt" title="Indoor air hacks and their effect"
+      note={`Model of a typical ${data.room_m3} m³ room with leaky windows and no purifier (${data.baseline} µg/m³ indoors) at today's outdoor PM2.5 of ${data.outdoor_pm25} µg/m³, with your cooking fuel (${data.cooking_fuel}). Change the room size above.`}>
+      <div className="list">
+        {data.hacks.map((h) => (
+          <div key={h.key}>
+            <div className="between">
+              <b>{h.title}</b>
+              <span className={`chip ${h.drop_pct > 0 ? 'ok' : 'warn'}`}>
+                {h.drop_pct > 0 ? `${h.drop_pct}% lower` : `${-h.drop_pct}% higher on its own`}
+              </span>
+            </div>
+            <p className="muted" style={{ fontSize: 14, margin: '4px 0' }}>{h.how}</p>
+            <p className="faint">Indoor PM2.5 {h.before} → {h.after} µg/m³ · Cost {h.cost}</p>
+            {h.note && <p className="faint">{h.note}</p>}
+          </div>
+        ))}
+      </div>
+      <p className="mt"><Lightbulb size={16} style={{ verticalAlign: -3 }} /> {c.titles.join(' + ')} together: indoor PM2.5 about <b>{c.after} µg/m³</b> ({c.drop_pct}% lower than now, from {data.baseline}).</p>
+      <p className="faint mt-s">{data.myth}</p>
+      <p className="faint mt-s">{data.method}</p>
+    </Panel>
   )
 }

@@ -68,7 +68,10 @@ export function useApi(path, { deps = [], skip = false } = {}) {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(!data && !skip)
   const alive = useRef(true)
-  useEffect(() => () => { alive.current = false }, [])
+  useEffect(() => {
+    alive.current = true // set again on remount (React StrictMode mounts twice in development)
+    return () => { alive.current = false }
+  }, [])
 
   const load = useCallback(async () => {
     if (!path || skip) return

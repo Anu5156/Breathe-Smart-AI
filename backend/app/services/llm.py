@@ -5,6 +5,7 @@ Order: Gemini (GEMINI_API_KEY) -> Groq (GROQ_API_KEY, OpenAI-compatible).
   never slows the app down: one failed call, then instant fallback.
 - Same interface for both: generate(), run_tools() (function calling), vision(), ping().
 """
+
 import base64
 import json
 import re
@@ -15,14 +16,21 @@ import httpx
 
 from ..config import GEMINI_API_KEY, GEMINI_MODEL, GROQ_API_KEY, GROQ_MODEL, GROQ_VISION_MODEL
 
-LANG_NAMES = {"en": "English", "hi": "Hindi", "kn": "Kannada", "ta": "Tamil", "te": "Telugu", "mr": "Marathi",
-              "bn": "Bengali"}
+LANG_NAMES = {
+    "en": "English",
+    "hi": "Hindi",
+    "kn": "Kannada",
+    "ta": "Tamil",
+    "te": "Telugu",
+    "mr": "Marathi",
+    "bn": "Bengali",
+}
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 LABEL = {"gemini": "Gemini", "groq": "Groq"}
 
-_breaker: dict = {}            # provider -> (skip_until_ts, reason)
-_local = threading.local()     # which provider answered the last call in this thread
+_breaker: dict = {}  # provider -> (skip_until_ts, reason)
+_local = threading.local()  # which provider answered the last call in this thread
 
 
 class LLMUnavailable(Exception):
@@ -45,10 +53,12 @@ def _active():
 
 
 def available():
+    """True when at least one AI provider can be used right now."""
     return bool(_active())
 
 
 def provider_name():
+    """Name of the AI provider in use, or None."""
     a = _active()
     return LABEL[a[0]] if a else None
 
@@ -88,8 +98,11 @@ def _err(provider, status, text):
     try:
         err = json.loads(text).get("error", {})
         msg = err.get("message", "") if isinstance(err, dict) else str(err)
-        reason = ",".join(d.get("reason", "") for d in (err.get("details", []) if isinstance(err, dict) else [])
-                          if isinstance(d, dict) and d.get("reason"))
+        reason = ",".join(
+            d.get("reason", "")
+            for d in (err.get("details", []) if isinstance(err, dict) else [])
+            if isinstance(d, dict) and d.get("reason")
+        )
     except Exception:
         msg, reason = text[:220], ""
     if status == 429:
@@ -97,7 +110,8 @@ def _err(provider, status, text):
     else:
         e = LLMUnavailable(f"error {status}: {msg[:220]}" + (f" (reason: {reason})" if reason else ""))
     e.fatal = status in (400, 401, 403) and any(
-        w in (msg + reason).lower() for w in ("key", "auth", "credential", "permission", "denied", "token"))
+        w in (msg + reason).lower() for w in ("key", "auth", "credential", "permission", "denied", "token")
+    )
     if status == 404:
         e.fatal = True
     return e
@@ -134,8 +148,12 @@ def _http(provider, url, body, headers, timeout=45):
 def _gemini(body):
     if "2.5" in GEMINI_MODEL and "flash" in GEMINI_MODEL:
         body.setdefault("generationConfig", {}).setdefault("thinkingConfig", {"thinkingBudget": 0})
-    return _http("gemini", GEMINI_URL.format(model=GEMINI_MODEL), body,
-                 {"x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json"})
+    return _http(
+        "gemini",
+        GEMINI_URL.format(model=GEMINI_MODEL),
+        body,
+        {"x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json"},
+    )
 
 
 def _gemini_text(resp):
@@ -147,7 +165,10 @@ def _gemini_text(resp):
 
 
 def _gemini_generate(prompt, system, temperature, json_mode):
-    body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": {"temperature": temperature}}
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": temperature},
+    }
     if system:
         body["systemInstruction"] = {"parts": [{"text": system}]}
     if json_mode:
@@ -176,15 +197,29 @@ def _gemini_tools(system, history, tools, executor, max_steps, temperature):
             result = _exec(executor, fc["name"], args, calls)
             responses.append({"functionResponse": {"name": fc["name"], "response": {"result": result}}})
         contents.append({"role": "user", "parts": responses})
-    resp = _gemini({"systemInstruction": base["systemInstruction"], "generationConfig": base["generationConfig"],
-                    "contents": contents + [{"role": "user", "parts": [{"text": "Give your final answer now."}]}]})
+    resp = _gemini(
+        {
+            "systemInstruction": base["systemInstruction"],
+            "generationConfig": base["generationConfig"],
+            "contents": contents + [{"role": "user", "parts": [{"text": "Give your final answer now."}]}],
+        }
+    )
     return _gemini_text(resp).strip(), calls
 
 
 def _gemini_vision(image_bytes, mime, prompt):
-    body = {"contents": [{"role": "user", "parts": [
-        {"inlineData": {"mimeType": mime, "data": base64.b64encode(image_bytes).decode()}}, {"text": prompt}]}],
-        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}}
+    body = {
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {"inlineData": {"mimeType": mime, "data": base64.b64encode(image_bytes).decode()}},
+                    {"text": prompt},
+                ],
+            }
+        ],
+        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
+    }
     return parse_json(_gemini_text(_gemini(body)))
 
 
@@ -193,7 +228,9 @@ def _groq(body):
     body.setdefault("model", GROQ_MODEL)
     if "gpt-oss" in body["model"]:
         body.setdefault("reasoning_effort", "low")  # faster answers
-    return _http("groq", GROQ_URL, body, {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"})
+    return _http(
+        "groq", GROQ_URL, body, {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
+    )
 
 
 def _groq_msg(resp):
@@ -218,9 +255,17 @@ def _groq_tools(system, history, tools, executor, max_steps, temperature):
     for h in history:  # history arrives in Gemini format
         text = "".join(p.get("text", "") for p in h.get("parts", []))
         msgs.append({"role": "assistant" if h.get("role") == "model" else "user", "content": text})
-    oa_tools = [{"type": "function", "function": {"name": t["name"], "description": t.get("description", ""),
-                                                  "parameters": t.get("parameters", {"type": "object", "properties": {}})}}
-                for t in tools or []]
+    oa_tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t.get("description", ""),
+                "parameters": t.get("parameters", {"type": "object", "properties": {}}),
+            },
+        }
+        for t in tools or []
+    ]
     calls = []
     for _ in range(max_steps):
         body = {"messages": msgs, "temperature": temperature}
@@ -238,16 +283,33 @@ def _groq_tools(system, history, tools, executor, max_steps, temperature):
                 args = {}
             result = _exec(executor, tc["function"]["name"], args, calls)
             msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(result, default=str)[:6000]})
-    msg = _groq_msg(_groq({"messages": msgs + [{"role": "user", "content": "Give your final answer now."}],
-                           "temperature": temperature}))
+    msg = _groq_msg(
+        _groq(
+            {
+                "messages": msgs + [{"role": "user", "content": "Give your final answer now."}],
+                "temperature": temperature,
+            }
+        )
+    )
     return (msg.get("content") or "").strip(), calls
 
 
 def _groq_vision(image_bytes, mime, prompt):
     url = f"data:{mime};base64,{base64.b64encode(image_bytes).decode()}"
-    body = {"model": GROQ_VISION_MODEL, "temperature": 0.1, "response_format": {"type": "json_object"},
-            "messages": [{"role": "user", "content": [{"type": "text", "text": prompt + " Respond in JSON."},
-                                                      {"type": "image_url", "image_url": {"url": url}}]}]}
+    body = {
+        "model": GROQ_VISION_MODEL,
+        "temperature": 0.1,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt + " Respond in JSON."},
+                    {"type": "image_url", "image_url": {"url": url}},
+                ],
+            }
+        ],
+    }
     return parse_json(_groq_msg(_groq(body)).get("content") or "")
 
 
@@ -262,54 +324,71 @@ def _exec(executor, name, args, calls):
 
 
 def parse_json(txt):
+    """Parse a model reply as JSON, also when the JSON is wrapped in extra text."""
     try:
         return json.loads(txt)
-    except Exception:
-        m = re.search(r"(\{.*\}|\[.*\])", txt or "", re.S)
-        if m:
-            try:
-                return json.loads(m.group(1))
-            except Exception:
-                pass
-        raise LLMUnavailable("model did not return valid JSON")
+    except (TypeError, ValueError):
+        pass
+    m = re.search(r"(\{.*\}|\[.*\])", txt or "", re.S)
+    if m:
+        try:
+            return json.loads(m.group(1))
+        except ValueError as e:
+            raise LLMUnavailable("model did not return valid JSON") from e
+    raise LLMUnavailable("model did not return valid JSON")
 
 
 # ------------------------------------------------------------------ public API
 def generate(prompt, system=None, temperature=0.4, json_mode=False, schema_hint=None):
-    txt = _with_failover({
-        "gemini": lambda: _gemini_generate(prompt, system, temperature, json_mode),
-        "groq": lambda: _groq_generate(prompt, system, temperature, json_mode),
-    })
+    """Generate text (or JSON) with the first working provider."""
+    txt = _with_failover(
+        {
+            "gemini": lambda: _gemini_generate(prompt, system, temperature, json_mode),
+            "groq": lambda: _groq_generate(prompt, system, temperature, json_mode),
+        }
+    )
     return parse_json(txt) if json_mode else txt.strip()
 
 
 def run_tools(system, history, tools, executor, max_steps=4, temperature=0.3):
     """Function-calling loop. tools: Gemini-style function declarations. Returns (final_text, calls)."""
-    return _with_failover({
-        "gemini": lambda: _gemini_tools(system, history, tools, executor, max_steps, temperature),
-        "groq": lambda: _groq_tools(system, history, tools, executor, max_steps, temperature),
-    })
+    return _with_failover(
+        {
+            "gemini": lambda: _gemini_tools(system, history, tools, executor, max_steps, temperature),
+            "groq": lambda: _groq_tools(system, history, tools, executor, max_steps, temperature),
+        }
+    )
 
 
 def vision(image_bytes, mime, prompt, json_mode=True):
-    return _with_failover({
-        "gemini": lambda: _gemini_vision(image_bytes, mime, prompt),
-        "groq": lambda: _groq_vision(image_bytes, mime, prompt),
-    })
+    """Describe or classify an image with a vision model."""
+    return _with_failover(
+        {
+            "gemini": lambda: _gemini_vision(image_bytes, mime, prompt),
+            "groq": lambda: _groq_vision(image_bytes, mime, prompt),
+        }
+    )
 
 
 def ping():
     """Live check of every configured provider (ignores the breaker). Used by /api/health/ai."""
     res = {"ok": False, "providers": {}}
-    tests = {"gemini": lambda: _gemini_generate("Reply with the single word OK.", None, 0, False),
-             "groq": lambda: _groq_generate("Reply with the single word OK.", None, 0, False)}
+    tests = {
+        "gemini": lambda: _gemini_generate("Reply with the single word OK.", None, 0, False),
+        "groq": lambda: _groq_generate("Reply with the single word OK.", None, 0, False),
+    }
     models = {"gemini": GEMINI_MODEL, "groq": GROQ_MODEL}
     for p in _configured():  # only AI services that have a key in .env are listed
         t0 = time.time()
         try:
             reply = tests[p]()
             _breaker.pop(p, None)
-            res["providers"][LABEL[p]] = {"ok": True, "model": models[p], "reply": reply[:30], "ms": int((time.time() - t0) * 1000)}
+            res["providers"][LABEL[p]] = {
+                "ok": True,
+                "model": models[p],
+                "reply": reply[:30],
+                "ms": int((time.time() - t0) * 1000),
+            }
             res["ok"] = True
         except LLMUnavailable as e:
             _trip(p, e)

@@ -7,12 +7,13 @@ Where the stories come from (all free, no keys):
 Everything is fetched in parallel with short timeouts, de-duplicated, ranked (local + newest first)
 and then summarised by the LLM in one call: an overall brief plus a one-line note per story.
 """
+
 import html
 import re
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 import httpx
@@ -39,12 +40,26 @@ PAPERS = {
 }
 
 # Other well-known outlets: recognised as trusted when they turn up, but not searched one by one
-MORE_KNOWN = {"The Week": "theweek.in", "Outlook": "outlookindia.com", "The Tribune": "tribuneindia.com",
-              "Deccan Chronicle": "deccanchronicle.com", "News18": "news18.com", "Firstpost": "firstpost.com",
-              "Times Now": "timesnownews.com", "ANI": "aninews.in", "The Statesman": "thestatesman.com",
-              "Free Press Journal": "freepressjournal.in", "Moneycontrol": "moneycontrol.com", "Scroll": "scroll.in",
-              "The Quint": "thequint.com", "Zee News": "zeenews.india.com", "Hindustan Times Tech": "ht.com",
-              "The Federal": "thefederal.com", "South First": "thesouthfirst.com", "Bangalore Mirror": "bangaloremirror.indiatimes.com"}
+MORE_KNOWN = {
+    "The Week": "theweek.in",
+    "Outlook": "outlookindia.com",
+    "The Tribune": "tribuneindia.com",
+    "Deccan Chronicle": "deccanchronicle.com",
+    "News18": "news18.com",
+    "Firstpost": "firstpost.com",
+    "Times Now": "timesnownews.com",
+    "ANI": "aninews.in",
+    "The Statesman": "thestatesman.com",
+    "Free Press Journal": "freepressjournal.in",
+    "Moneycontrol": "moneycontrol.com",
+    "Scroll": "scroll.in",
+    "The Quint": "thequint.com",
+    "Zee News": "zeenews.india.com",
+    "Hindustan Times Tech": "ht.com",
+    "The Federal": "thefederal.com",
+    "South First": "thesouthfirst.com",
+    "Bangalore Mirror": "bangaloremirror.indiatimes.com",
+}
 
 # The papers' own feeds (best effort: any feed that fails is skipped)
 FEEDS = {
@@ -63,19 +78,26 @@ TOPIC = re.compile(
     r"depression|storm|thunder\w*|lightning|hail\w*|cloudburst|flood\w*|waterlogg\w*|fog\w*|mist|haze|hazy|"
     r"smog\w*|cold wave|cold day|chill\w*|frost|winter|heatwave|heat wave|heat|hot|temperature|mercury|celsius|"
     r"°c|humid\w*|wind\w*|snow\w*|air quality|aqi|air pollution|pollution|pm ?2\.5|pm ?10|"
-    r"grap|stubble|visibility|climate|yellow alert|orange alert|red alert)\b", re.I)
+    r"grap|stubble|visibility|climate|yellow alert|orange alert|red alert)\b",
+    re.I,
+)
 # Headlines that mention a weather word but are about something else
 OFF_TOPIC = re.compile(
     r"\b(cricket|ipl|t20|odi|test match|match|football|hockey|kabaddi|sensex|nifty|stock|shares?|ipo|market cap|"
     r"election|poll(s|ing)? (date|result)|bjp|congress|minister quits|box office|film|movie|trailer|actor|actress|"
     r"bollywood|ott|song|album|gold price|petrol price|recipe|horoscope|hot seat|hot take|heated debate|heats up|"
     r"storm(s|ed)? (into|out)|brainstorm|weathers? the|under the weather|political storm|winter session|"
-    r"investment climate|business climate|political climate|heated|flood of|rain of|reign|rainbow)\b", re.I)
-QUERY = ('(weather OR rain OR fog OR smog OR "cold wave" OR temperature OR IMD OR cyclone OR "air quality" '
-         'OR AQI OR "heavy rain" OR thunderstorm)')
+    r"investment climate|business climate|political climate|heated|flood of|rain of|reign|rainbow)\b",
+    re.I,
+)
+QUERY = (
+    '(weather OR rain OR fog OR smog OR "cold wave" OR temperature OR IMD OR cyclone OR "air quality" '
+    'OR AQI OR "heavy rain" OR thunderstorm)'
+)
 
 
 def relevant(title):
+    """True when a headline is about weather or air quality."""
     return bool(TOPIC.search(title)) and not OFF_TOPIC.search(title)
 
 
@@ -90,22 +112,30 @@ def _rss(url, timeout=8):
     out = []
     for it in root.iter("item"):
         src = it.find("source")
-        out.append({
-            "title": html.unescape((it.findtext("title") or "").strip()),
-            "link": (it.findtext("link") or "").strip(),
-            "date": it.findtext("pubDate") or "",
-            "desc": _plain(it.findtext("description") or ""),
-            "source": (src.text or "").strip() if src is not None and src.text else "",
-            "source_url": src.get("url", "") if src is not None else "",
-        })
+        out.append(
+            {
+                "title": html.unescape((it.findtext("title") or "").strip()),
+                "link": (it.findtext("link") or "").strip(),
+                "date": it.findtext("pubDate") or "",
+                "desc": _plain(it.findtext("description") or ""),
+                "source": (src.text or "").strip() if src is not None and src.text else "",
+                "source_url": src.get("url", "") if src is not None else "",
+            }
+        )
     return out
 
 
 def _bing(q):
     """Bing News RSS: a second news aggregator, used in case Google News is slow or blocked on the network."""
     from urllib.parse import parse_qs, urlparse
-    r = httpx.get("https://www.bing.com/news/search", params={"q": q, "format": "rss", "cc": "IN", "setlang": "en-IN"},
-                  headers=UA, timeout=8, follow_redirects=True)
+
+    r = httpx.get(
+        "https://www.bing.com/news/search",
+        params={"q": q, "format": "rss", "cc": "IN", "setlang": "en-IN"},
+        headers=UA,
+        timeout=8,
+        follow_redirects=True,
+    )
     r.raise_for_status()
     root = ET.fromstring(r.content)
     out = []
@@ -113,9 +143,16 @@ def _bing(q):
         link = (it.findtext("link") or "").strip()
         real = parse_qs(urlparse(link).query).get("url", [link])[0]
         src = next((c.text for c in it if c.tag.endswith("Source") and c.text), "")
-        out.append({"title": html.unescape((it.findtext("title") or "").strip()), "link": real,
-                    "date": it.findtext("pubDate") or "", "desc": _plain(it.findtext("description") or ""),
-                    "source": src.strip(), "source_url": real})
+        out.append(
+            {
+                "title": html.unescape((it.findtext("title") or "").strip()),
+                "link": real,
+                "date": it.findtext("pubDate") or "",
+                "desc": _plain(it.findtext("description") or ""),
+                "source": src.strip(),
+                "source_url": real,
+            }
+        )
     return out
 
 
@@ -133,9 +170,9 @@ def _google(q):
 def _when(d):
     try:
         t = parsedate_to_datetime(d)
-        return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+        return t if t.tzinfo else t.replace(tzinfo=UTC)
     except Exception:
-        return datetime(1970, 1, 1, tzinfo=timezone.utc)
+        return datetime(1970, 1, 1, tzinfo=UTC)
 
 
 def _paper_of(item):
@@ -175,6 +212,7 @@ def place():
             state = state or (parts[1] if len(parts) > 1 else None)
         else:
             from .routes import reverse_geocode
+
             got = reverse_geocode(loc["lat"], loc["lon"])
             if got and (got.get("city") or got.get("state")):
                 city, state = got.get("city"), got.get("state")
@@ -183,6 +221,7 @@ def place():
 
 
 def collect(city, state):
+    """Fetch headlines from all papers and feeds in parallel."""
     jobs = {}
     with ThreadPoolExecutor(24) as ex:
         if city:
@@ -192,11 +231,16 @@ def collect(city, state):
         jobs[ex.submit(_google, f"India {QUERY}")] = "national"
         # second aggregator with plain wording, in case Google News is blocked on this network
         town = re.sub(r"\s+taluk$", "", city or "", flags=re.I)
-        for q, kind in ((f"{town} weather", "local"), (f"{state} weather rain", "state"), (f"{town} air quality AQI", "local"),
-                        ("IMD weather forecast India", "national"), ("India air quality AQI smog", "national")):
+        for q, kind in (
+            (f"{town} weather", "local"),
+            (f"{state} weather rain", "state"),
+            (f"{town} air quality AQI", "local"),
+            ("IMD weather forecast India", "national"),
+            ("India air quality AQI smog", "national"),
+        ):
             if q.split()[0] not in ("None", ""):
                 jobs[ex.submit(_bing, q)] = kind
-        for name, dom in PAPERS.items():
+        for dom in PAPERS.values():
             jobs[ex.submit(_google, f"{QUERY} site:{dom}")] = "paper"
         for name, url in FEEDS.items():
             jobs[ex.submit(_rss, url)] = f"feed:{name}"
@@ -218,6 +262,7 @@ def collect(city, state):
 
 
 def rank(rows, city, state, limit=14):
+    """Keep relevant, recent, de-duplicated stories, local first."""
     seen, out = set(), []
     for r in rows:
         paper = _paper_of(r)
@@ -229,9 +274,18 @@ def rank(rows, city, state, limit=14):
         text = f"{title} {r.get('desc', '')}".lower()
         local = bool(city and city.lower() in text)
         regional = bool(state and state.lower() in text)
-        out.append({"title": title, "paper": paper or "News", "known": paper in PAPERS or paper in MORE_KNOWN, "link": r["link"],
-                    "date": r["date"], "when": _when(r["date"]), "desc": r.get("desc", "")[:400],
-                    "scope": "local" if local else "state" if regional else "india"})
+        out.append(
+            {
+                "title": title,
+                "paper": paper or "News",
+                "known": paper in PAPERS or paper in MORE_KNOWN,
+                "link": r["link"],
+                "date": r["date"],
+                "when": _when(r["date"]),
+                "desc": r.get("desc", "")[:400],
+                "scope": "local" if local else "state" if regional else "india",
+            }
+        )
     # well-known papers first, then local > state > national, newest first
     order = {"local": 0, "state": 1, "india": 2}
     out.sort(key=lambda x: (not x["known"], order[x["scope"]], -x["when"].timestamp()))
@@ -259,18 +313,22 @@ def summarise(items, city, lang="English"):
     """One LLM call: relevance check + overall brief + a one-line note per story. Falls back to the papers' blurbs."""
     if not items or not llm.available():
         return None, None, None
-    lines = "\n".join(f"{i + 1}. [{x['paper']}] {x['title']}" + (f" — {x['desc'][:160]}" if x["desc"] else "")
-                      for i, x in enumerate(items))
-    prompt = (f"You are the weather and air-quality desk of a family assistant for {city or 'India'}. "
-              f"Here are recent newspaper stories:\n{lines}\n\n"
-              "Return JSON: {\"relevant\": [one true/false per story, same order: true ONLY if the story is mainly about "
-              "weather (rain, fog, cold, heat, storms, IMD forecasts and alerts) or air quality/smog; false for politics, "
-              "sport, business, crime or entertainment even if a weather word appears], "
-              "\"summary\": [3 to 4 short bullet strings about the weather and air only: what is happening, any IMD or "
-              "pollution-board alert, and what families should do], "
-              "\"notes\": [one string per story, same order, max 22 words, plain facts from the headline only, "
-              "no speculation]}. "
-              f"Write in {lang}.")
+    lines = "\n".join(
+        f"{i + 1}. [{x['paper']}] {x['title']}" + (f" — {x['desc'][:160]}" if x["desc"] else "")
+        for i, x in enumerate(items)
+    )
+    prompt = (
+        f"You are the weather and air-quality desk of a family assistant for {city or 'India'}. "
+        f"Here are recent newspaper stories:\n{lines}\n\n"
+        'Return JSON: {"relevant": [one true/false per story, same order: true ONLY if the story is mainly about '
+        "weather (rain, fog, cold, heat, storms, IMD forecasts and alerts) or air quality/smog; false for politics, "
+        "sport, business, crime or entertainment even if a weather word appears], "
+        '"summary": [3 to 4 short bullet strings about the weather and air only: what is happening, any IMD or '
+        "pollution-board alert, and what families should do], "
+        '"notes": [one string per story, same order, max 22 words, plain facts from the headline only, '
+        "no speculation]}. "
+        f"Write in {lang}."
+    )
     try:
         j = llm.generate(prompt, temperature=0.2, json_mode=True)
         notes = j.get("notes") if isinstance(j, dict) else None
@@ -285,7 +343,13 @@ def summarise(items, city, lang="English"):
         return None, None, None
 
 
+def clear_cache():
+    """Forget cached news so the next request fetches fresh stories."""
+    _cache.clear()
+
+
 def news(lang="English"):
+    """Weather and air news for the user's place, with short notes (cached 30 minutes)."""
     city, state = place()
     key = (city, state, lang)
     hit = _cache.get(key)
@@ -304,16 +368,26 @@ def news(lang="English"):
         x.pop("when")
         x.pop("desc")
     if not items:
-        res = {"place": city or state or "India", "items": [], "papers": [], "mode": "offline",
-               "summary": "Could not load newspaper stories right now. "
-                          + ("Check the internet connection." if ok == 0 else "No weather or air-quality stories found this week."),
-               "reached": ok, "tried": total}
-        return res  # not cached, so the next visit tries again
+        return {  # not cached, so the next visit tries again
+            "place": city or state or "India",
+            "items": [],
+            "papers": [],
+            "mode": "offline",
+            "summary": "Could not load newspaper stories right now. "
+            + ("Check the internet connection." if ok == 0 else "No weather or air-quality stories found this week."),
+            "reached": ok,
+            "tried": total,
+        }
     papers = sorted({x["paper"] for x in items})
     res = {
-        "place": city or state or "India", "items": items, "papers": papers, "reached": ok, "tried": total,
-        "summary": summ or f"{len(items)} recent weather and air-quality stories from {', '.join(papers[:5])}"
-                           f"{' and more' if len(papers) > 5 else ''}. Tap a story to read it in full.",
+        "place": city or state or "India",
+        "items": items,
+        "papers": papers,
+        "reached": ok,
+        "tried": total,
+        "summary": summ
+        or f"{len(items)} recent weather and air-quality stories from {', '.join(papers[:5])}"
+        f"{' and more' if len(papers) > 5 else ''}. Tap a story to read it in full.",
         "mode": llm.last_provider() if summ else "offline",
         "updated": datetime.now().strftime("%I:%M %p"),
     }

@@ -1,4 +1,5 @@
 """Unit tests for E6 Carbon Impact Accounting and What-If Lifestyle Interventions."""
+
 import pytest
 from app.services import impact
 
@@ -40,9 +41,9 @@ def test_what_if_scenario_modeling():
         "lpg_cylinders_per_year": 10,
     }
     changes = {
-        "wfh_days": 2,          # 2 days work from home -> ~40% transport cut
-        "kwh_cut_pct": 20,       # 20% electricity cut
-        "induction": True,       # Switch to electric cooking
+        "wfh_days": 2,  # 2 days work from home -> ~40% transport cut
+        "kwh_cut_pct": 20,  # 20% electricity cut
+        "induction": True,  # Switch to electric cooking
     }
     res = impact.what_if(profile, changes)
     assert res["saved_kg"] > 0

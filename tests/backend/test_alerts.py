@@ -1,4 +1,5 @@
 """Unit tests for Alert Rules J1-J15 Engine."""
+
 from app.services import alerts
 
 

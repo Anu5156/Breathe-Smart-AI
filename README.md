@@ -19,14 +19,30 @@ BreatheSmart AI turns live air data into specific actions for a person, a family
 
 ## 2. Problem Statement Alignment
 
+### Each part of the brief, and where it is met
+
+| The brief asks for | Where it is in the app | How the impact is shown |
+|---|---|---|
+| A GenAI-powered assistant | AI Assistant page: 7 specialist agents with tools, answers cite the knowledge base | Every answer uses only numbers returned by tools; an "Impact:" line for choices that change exposure or CO2 |
+| For families | Family Care: each member's risk from age, conditions and hours outdoors, daily protection plan | Risk score with its reason; 14-day exposure per member |
+| And communities | Community: reports with photo check, DBSCAN hotspots, campaigns, leaderboard, RWA review, city feed | Points and CO2 saved per action; hotspot map |
+| Low-emission daily routines | Daily Planner: next-day routine with exercise in the cleanest window, commute mode and time, home actions | kg CO2 saved for the commute choice; AQI of each time window |
+| Indoor air quality hacks | Indoor Air: 6 low-cost hacks (sealing gaps, DIY box-fan filter, exhaust while cooking, wet mopping, no incense, sized purifier), window plan, purifier sizing | Indoor PM2.5 before → after for each hack, from the indoor air model, for your room size, outdoor air and cooking fuel |
+| Sustainable alternatives | Green Impact what-if (fewer car km, carpool, induction, less waste, energy), clean route finder, habits | Yearly kg CO2 and ₹ saved; per-route exposure, time and CO2 |
+| Tailored to location | Browser location (IP fallback); air, weather, forecast, news and hospitals all for that place | — |
+| Tailored to lifestyle | Settings profile: vehicle, car km per week, cooking fuel, home type, electricity per month, diet, waste per week; family members | Footprint, what-if, planner and hacks all use the profile |
+| Clearly explaining the direct impact | Numbers from code, words from the AI; formulas shown on the pages (risk, exposure, CADR, indoor model) | Before/after values with units on every recommendation |
+
+### Problem → solution
+
 | Problem in smog season | What BreatheSmart AI does | Where in the code |
 |---|---|---|
 | An AQI number is hard to understand | Calculates the Indian CPCB AQI from PM2.5, PM10, NO2, SO2, CO and O3 (24 h / 8 h averaging, as CPCB specifies) and shows it as colour + text label + an approximate cigarette equivalent (22 µg/m³ of PM2.5 for a day ≈ 1 cigarette, Berkeley Earth estimate) | `services/airdata.py` |
 | People can't plan around bad hours | 72-hour PM2.5/PM10 forecast with a range, cleanest time windows, and spike detection | `services/forecaster.py` |
 | Same advice for everyone | Risk score per family member from age, health conditions and hours outdoors, plus a daily plan | `services/risk.py`, `services/genai.py` |
-| Smog gets indoors | Indoor model, window open/close plan from the forecast, purifier (CADR) sizing | `services/indoor.py` |
+| Smog gets indoors | Indoor model, low-cost hacks with their computed effect, window open/close plan from the forecast, purifier (CADR) sizing | `services/indoor.py` |
 | Commutes add exposure | Compares real road routes (OSRM) by pollution along the route, time and CO2 | `services/routes.py` |
-| Local burning goes unreported | Citizen reports with optional photo checked by a vision model, DBSCAN hotspot clusters, CSV/JSON export | `main.py`, `services/vision.py` |
+| Local burning goes unreported | Citizen reports with optional photo checked by a vision model, DBSCAN hotspot clusters, CSV/JSON export | `routers/community.py`, `services/vision.py` |
 | Emergencies | 112 / 108 call buttons, danger signs, nearest hospitals from OpenStreetMap | `services/emergency.py` |
 
 ---
@@ -123,9 +139,11 @@ Question: *"Can Meera (6, asthma) play football outside this evening?"*
 ## 6. Evaluation Focus Areas
 
 ### A. Code Quality
-- Clear layers: React pages (`frontend/src/pages`), REST endpoints (`backend/app/main.py`), logic in one module per feature (`backend/app/services/`), knowledge base in `backend/app/kb/`.
-- Linted with Ruff (`ruff.toml`), type-checked in the editor with Pyright/Pylance (`pyrightconfig.json`).
-- Each service module starts with a docstring explaining its method and sources.
+- Clear layers: React pages (`frontend/src/pages`) → API routers, one per area (`backend/app/routers/`) → logic, one module per feature (`backend/app/services/`) → SQLite helpers (`backend/app/db.py`). `main.py` only builds the app (middleware, start-up warm-up, routers).
+- Shared helpers in one place (`backend/app/core.py`): current location, points ledger, instant-then-AI answers.
+- Every endpoint and public function has a docstring; endpoints have return types; named constants instead of magic numbers.
+- One lint and format setup (`ruff.toml`): pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, comprehensions and return checks, plus `ruff format`. CI fails on any lint or format error.
+- Logging through Python's `logging` module; errors are chained (`raise ... from e`); SQL column names in dynamic statements come only from fixed lists.
 
 ### B. Security
 - **Keys stay on the server:** `GROQ_API_KEY`, `GEMINI_API_KEY` and `WAQI_TOKEN` are read from `backend/.env` locally or from environment variables on Render. They are never sent to the browser. `.env` files are in `.gitignore`.
@@ -142,15 +160,15 @@ Question: *"Can Meera (6, asthma) play football outside this evening?"*
 - Frontend: pages load on demand and are prefetched; API responses are cached in localStorage, so a revisit shows the last data instantly and refreshes it quietly.
 
 ### D. Testing
-- **196 automated tests:** 172 backend (pytest) + 24 frontend (Vitest). **87% backend line coverage.**
+- **208 automated tests:** 183 backend (pytest) + 25 frontend (Vitest). **87% backend line coverage.**
 - Every test run uses a temporary database and cache, simulated air data and a fake AI and fake internet, so tests are repeatable and never touch real data or keys.
 - All tests live in **one folder** — `tests/` at the repo root (backend) and `frontend/tests/` (frontend):
 
   ```
   tests/
-  └── backend/              ← 172 pytest tests (25 files + conftest.py)
+  └── backend/              ← 183 pytest tests (26 files + conftest.py)
   frontend/
-  └── tests/                ← 24 Vitest tests (api + UI components)
+  └── tests/                ← 25 Vitest tests (api, UI components, useApi hook)
   ```
 
   ```bash
@@ -170,9 +188,10 @@ Question: *"Can Meera (6, asthma) play football outside this evening?"*
   - `test_ai_fallback.py`, `test_llm.py`, `test_ai_features.py`: instant offline answers, Groq client (text, JSON, tool calling, vision, bad key, rate limit), every AI feature with a fake model.
   - `test_live_data.py`, `test_network_services.py`: parsing of Open-Meteo, the AQI grid, WAQI, IP location, place search, routing and news feeds.
   - `test_endpoints.py`, `test_api.py`, `test_endpoints_actions.py`: main endpoints, chat, route comparison, photo reports, settings, location, habits, devices, campaigns, admin roles, CSV export.
+  - `test_indoor_hacks.py`: each hack's effect matches the indoor model, sealing alone flagged when it traps cooking smoke, photo extension whitelist, role validation, 404s.
   - `test_security.py`, `test_accessibility.py`, `test_efficiency.py`, `test_indoor.py`, `test_impact.py`, `test_alerts.py`, `test_agents.py`, `test_routes.py`.
-- Frontend tests (`frontend/tests/`): `api.test.js` (AQI bands, helpers, fetch error messages) and `ui.test.jsx` (AQI pill label, AI/offline tag, error box announced to screen readers, Panel, Stat, SimTag).
-- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs Ruff, the backend tests with an 80% coverage minimum, and the frontend tests and build (Node 20) on every push.
+- Frontend tests (`frontend/tests/`): `api.test.js` (AQI bands, helpers, fetch error messages), `ui.test.jsx` (AQI pill label, AI/offline tag, error box announced to screen readers, Panel, Stat, SimTag) and `useApi.test.jsx` (data loads under React StrictMode).
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs Ruff lint and format checks, the backend tests with an 80% coverage minimum, and the frontend tests and build (Node 20) on every push.
 - **Forecast back-test:** the Predictions page shows the model's real error against a "same as now" baseline on the last 14 days of data for your location.
 - `FORCE_SIMULATED=1` runs the app with simulated air data and no internet; `/api/health/ai` shows whether the AI provider is reachable.
 
@@ -216,6 +235,7 @@ Every page answers a smog-season question: *Is the air safe now? When will it be
 ### 5. Indoor air
 - Steady-state indoor PM2.5 from outdoor level, air changes, penetration, purifier and indoor sources (cooking, incense, frying).
 - Purifier size: **CADR (m³/h) = room volume (m³) × target air changes per hour** (default 5), also shown in CFM (÷ 1.699).
+- **Indoor air hacks:** sealing gaps, a DIY box-fan filter (MERV-13 filter on a 20-inch fan, taken as 170 m³/h), exhaust fan while cooking, wet mopping, skipping incense and coils, and a sized HEPA purifier. Each one changes one input of the indoor model, so the page shows indoor PM2.5 before → after for your room size, today's outdoor air and your cooking fuel. Sealing alone is flagged when it would trap cooking smoke. The page also notes that house plants don't measurably clean indoor air.
 - Window plan from the forecast; filter replacement and CO2 advice; live readings from an ESP32 or the simulator.
 
 ### 6. Clean route finder
@@ -250,7 +270,17 @@ Every page answers a smog-season question: *Is the air safe now? When will it be
 breathesmart-ai/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py            # FastAPI app and all REST endpoints
+│   │   ├── main.py            # builds the FastAPI app: middleware, warm-up, routers
+│   │   ├── core.py            # shared helpers: location, points ledger, instant-then-AI answers
+│   │   ├── routers/           # REST endpoints, one module per area
+│   │   │   ├── system.py      # health, settings, location
+│   │   │   ├── air.py         # air quality, weather, forecast, brief
+│   │   │   ├── assistant.py   # chat, emergency, quiz, tutor, coach, news, alerts
+│   │   │   ├── family.py      # members, risk, plans, exposure
+│   │   │   ├── indoor.py      # rooms, devices, purifier, hacks, sensors
+│   │   │   ├── lifestyle.py   # planner, habits, trips, routes, impact, challenges
+│   │   │   ├── community.py   # reports, hotspots, campaigns, leaderboard
+│   │   │   └── admin.py       # admin, smart-city feed, CSV export
 │   │   ├── config.py          # settings, paths, keys from .env or environment
 │   │   ├── db.py              # SQLite schema and helpers
 │   │   ├── kb/                # knowledge base for the AI (8 markdown files)
@@ -263,7 +293,7 @@ breathesmart-ai/
 │   │       ├── genai.py       # brief, plans, quiz, tutor, coach, offline fallbacks
 │   │       ├── geoip.py       # approximate location from IP
 │   │       ├── impact.py      # CO2 factors, trip impact, what-if
-│   │       ├── indoor.py      # indoor model, CADR, window plan
+│   │       ├── indoor.py      # indoor model, CADR, window plan, hacks
 │   │       ├── iot.py         # sensor readings and devices
 │   │       ├── llm.py         # Groq / Gemini REST client, circuit breaker
 │   │       ├── news.py        # weather/air news collection and filtering
@@ -285,22 +315,23 @@ breathesmart-ai/
 │   │   └── main.jsx
 │   ├── tests/                 # frontend test suite (Vitest + Testing Library)
 │   │   ├── api.test.js        # AQI bands, helpers, fetch error handling (8 tests)
-│   │   └── ui.test.jsx        # UI component rendering and accessibility (16 tests)
+│   │   ├── ui.test.jsx        # UI component rendering and accessibility (16 tests)
+│   │   └── useApi.test.jsx    # data hook works under React StrictMode (1 test)
 │   ├── package.json
 │   └── vite.config.js         # Vite + PWA + Vitest config + dev proxy to backend
 ├── tests/                     # ALL backend tests in one place
-│   └── backend/               # pytest suite — 172 tests, 25 files
+│   └── backend/               # pytest suite — 183 tests, 26 files
 │       ├── conftest.py        # shared fixtures: temp DB, fake AI, fake HTTP
 │       └── test_*.py
 ├── iot/
 │   ├── esp32_air_sensor/      # ESP32 firmware (PMS5003, MH-Z19B, DHT22)
 │   └── simulator.py           # sends simulated readings for 4 rooms
-├── .github/workflows/ci.yml   # lint + backend tests (80% cov) + frontend build
+├── .github/workflows/ci.yml   # lint + format check, backend tests (80% cov), frontend tests + build
 ├── conftest.py                # root-level pytest path setup
 ├── netlify.toml               # frontend build and /api proxy to Render
 ├── render.yaml                # backend service on Render
-├── pyproject.toml             # pytest + coverage + ruff settings
-├── ruff.toml
+├── pyproject.toml             # project info, pytest + coverage settings
+├── ruff.toml                  # lint + format rules
 ├── pyrightconfig.json
 ├── start.bat                  # Windows: start backend and frontend
 └── start.sh                   # Linux/macOS: start backend and frontend
@@ -409,6 +440,7 @@ Full interactive list at http://localhost:8000/docs.
 | Family | `/api/family/risk`, `/api/family/exposure` | GET | Risk scores, 14-day exposure |
 | Family | `/api/family/plans` | POST | AI protection plans |
 | Indoor | `/api/indoor`, `/api/indoor/purifier?volume=` | GET | Rooms and sensors, CADR sizing |
+| Indoor | `/api/indoor/hacks?volume=` | GET | Low-cost hacks with indoor PM2.5 before → after |
 | Indoor | `/api/indoor/plan` | POST | Window and purifier plan |
 | IoT | `/api/iot/readings` | POST | Sensor readings |
 | Routes | `/api/routes/compare` | POST | Compare routes by exposure, time, CO2 |

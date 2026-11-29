@@ -12,8 +12,11 @@ if not TESTING:
 # so deleting or commenting a key in .env really turns that AI service off.
 # On a hosting service (Render) there is no .env file: keys come from the service's environment settings.
 _HAS_ENV_FILE = (BASE_DIR / ".env").exists() and not TESTING
-_ENV_FILE = dotenv_values(BASE_DIR / ".env") if _HAS_ENV_FILE else {
-    k: os.environ.get(k, "") for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "WAQI_TOKEN")}
+_ENV_FILE = (
+    dotenv_values(BASE_DIR / ".env")
+    if _HAS_ENV_FILE
+    else {k: os.environ.get(k, "") for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "WAQI_TOKEN")}
+)
 GEMINI_API_KEY = (_ENV_FILE.get("GEMINI_API_KEY") or "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 # Backup AI provider (free key: https://console.groq.com/keys). Used automatically if Gemini fails.

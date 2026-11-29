@@ -36,12 +36,3 @@ filterwarnings = [
 [tool.coverage.run]
 source = ["backend/app"]
 omit = ["*/.venv/*", "*/tests/*"]
-
-[tool.ruff]
-line-length = 120
-target-version = "py311"
-exclude = [".venv", "node_modules", "dist"]
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I"]
-ignore = ["E501"]

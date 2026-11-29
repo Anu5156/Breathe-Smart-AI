@@ -1,4 +1,5 @@
 """Emergency help: level follows AQI, danger signs and 112/108 always present, hospitals parsed safely."""
+
 from app.services import emergency
 
 
@@ -11,13 +12,22 @@ def test_guidance_has_contacts_and_danger_signs():
 
 def test_hospitals_parsed_and_sorted(monkeypatch):
     class R:
-        def raise_for_status(self): pass
+        def raise_for_status(self):
+            pass
+
         def json(self):
-            return {"elements": [
-                {"lat": 12.70, "lon": 77.40, "tags": {"amenity": "clinic", "name": "Small Clinic"}},
-                {"lat": 12.67, "lon": 77.46, "tags": {"amenity": "hospital", "name": "General Hospital", "emergency": "yes"}},
-                {"lat": 12.66, "lon": 77.45, "tags": {"amenity": "hospital"}},   # no name -> skipped
-            ]}
+            return {
+                "elements": [
+                    {"lat": 12.70, "lon": 77.40, "tags": {"amenity": "clinic", "name": "Small Clinic"}},
+                    {
+                        "lat": 12.67,
+                        "lon": 77.46,
+                        "tags": {"amenity": "hospital", "name": "General Hospital", "emergency": "yes"},
+                    },
+                    {"lat": 12.66, "lon": 77.45, "tags": {"amenity": "hospital"}},  # no name -> skipped
+                ]
+            }
+
     emergency._hcache.clear()
     monkeypatch.setattr(emergency.httpx, "post", lambda *a, **k: R())
     out = emergency.hospitals(12.66, 77.45)
@@ -29,6 +39,7 @@ def test_hospitals_parsed_and_sorted(monkeypatch):
 def test_hospitals_unreachable_gives_helpful_message(monkeypatch):
     def boom(*a, **k):
         raise emergency.httpx.ConnectError("offline")
+
     emergency._hcache.clear()
     monkeypatch.setattr(emergency.httpx, "post", boom)
     out = emergency.hospitals(1.0, 1.0)

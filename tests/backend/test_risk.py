@@ -1,4 +1,5 @@
 """Unit tests for E5 Personal Risk Scorer and Family Vulnerability Model."""
+
 from app.services import risk
 
 

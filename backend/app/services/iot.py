@@ -1,5 +1,6 @@
 """IoT layer: accepts readings from ESP32 devices (or iot/simulator.py) and simulates rooms when none exist.
 Smart purifier / ventilation automation rules run on each reading."""
+
 import math
 import random
 from datetime import datetime, timedelta
@@ -29,13 +30,20 @@ def _simulated_reading(room, out_pm25, hour):
     occupied = 2 if room["room"] in ("Bedroom", "Kids room") and (hour >= 21 or hour < 7) else 1
     co2 = 420 + occupied * 9000 / (room["volume"] * max(room["ach"], 0.3))
     rnd = random.Random(hash((room["room"], hour, datetime.now().minute // 5)))
-    return {"device": room["device"], "room": room["room"], "pm25": round(pm * rnd.uniform(0.92, 1.08), 1),
-            "pm10": round(pm * 1.4 * rnd.uniform(0.9, 1.1), 1), "co2": round(co2 * rnd.uniform(0.95, 1.05)),
-            "temp": round(22 + 2 * math.sin(hour / 24 * 6.28) + rnd.uniform(-0.5, 0.5), 1),
-            "humidity": round(48 + rnd.uniform(-6, 8)), "source_guess": src}
+    return {
+        "device": room["device"],
+        "room": room["room"],
+        "pm25": round(pm * rnd.uniform(0.92, 1.08), 1),
+        "pm10": round(pm * 1.4 * rnd.uniform(0.9, 1.1), 1),
+        "co2": round(co2 * rnd.uniform(0.95, 1.05)),
+        "temp": round(22 + 2 * math.sin(hour / 24 * 6.28) + rnd.uniform(-0.5, 0.5), 1),
+        "humidity": round(48 + rnd.uniform(-6, 8)),
+        "source_guess": src,
+    }
 
 
 def latest(lat, lon):
+    """Latest reading per room (live sensors, else the model) with ratios and advice."""
     cur = airdata.current(lat, lon)
     out_pm25 = next((p["value"] for p in cur["pollutants"] if p["key"] == "pm2_5"), 100)
     cutoff = (datetime.now() - timedelta(minutes=15)).isoformat(timespec="seconds")
@@ -57,9 +65,15 @@ def latest(lat, lon):
         meta = next((x for x in ROOMS if x["room"] == r["room"]), {"volume": 40})
         r["volume"] = meta["volume"]
     automation = run_automation(rooms)
-    return {"rooms": rooms, "outdoor_pm25": out_pm25, "outdoor_aqi": cur["aqi"], "automation": automation,
-            "simulated": not real, "note": "Readings from ESP32 devices when connected; otherwise simulated from the "
-            "indoor mass-balance model using live outdoor PM2.5."}
+    return {
+        "rooms": rooms,
+        "outdoor_pm25": out_pm25,
+        "outdoor_aqi": cur["aqi"],
+        "automation": automation,
+        "simulated": not real,
+        "note": "Readings from ESP32 devices when connected; otherwise simulated from the "
+        "indoor mass-balance model using live outdoor PM2.5.",
+    }
 
 
 def classify_source(r):
@@ -75,6 +89,7 @@ def classify_source(r):
 
 
 def run_automation(rooms):
+    """Turn purifiers and exhaust fans on or off from room readings."""
     actions = []
     for r in rooms:
         for dev in db.rows("SELECT * FROM devices WHERE room=? AND auto=1", (r["room"],)):
@@ -90,10 +105,20 @@ def run_automation(rooms):
 
 
 def ingest(data):
-    db.execute("INSERT INTO iot_readings(device, room, pm25, pm10, co2, temp, humidity, created_at)"
-               " VALUES(?,?,?,?,?,?,?,?)", (data.get("device", "esp32"), data.get("room", "Living room"),
-                                          data.get("pm25"), data.get("pm10"), data.get("co2"), data.get("temp"),
-                                          data.get("humidity"), db.now()))
+    """Save one sensor reading."""
+    db.execute(
+        "INSERT INTO iot_readings(device, room, pm25, pm10, co2, temp, humidity, created_at) VALUES(?,?,?,?,?,?,?,?)",
+        (
+            data.get("device", "esp32"),
+            data.get("room", "Living room"),
+            data.get("pm25"),
+            data.get("pm10"),
+            data.get("co2"),
+            data.get("temp"),
+            data.get("humidity"),
+            db.now(),
+        ),
+    )
     return {"ok": True}
 
 
@@ -104,6 +129,12 @@ def calibration(lat, lon):
     res = []
     for r in rows:
         ratio = r["pm25"] / max(next(p["value"] for p in out["pollutants"] if p["key"] == "pm2_5"), 1)
-        res.append({"room": r["room"], "samples": r["n"], "io_ratio": round(ratio, 2),
-                    "status": "check sensor" if ratio > 1.5 or ratio < 0.1 else "ok"})
+        res.append(
+            {
+                "room": r["room"],
+                "samples": r["n"],
+                "io_ratio": round(ratio, 2),
+                "status": "check sensor" if ratio > 1.5 or ratio < 0.1 else "ok",
+            }
+        )
     return res

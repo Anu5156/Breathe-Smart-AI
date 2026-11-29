@@ -3,6 +3,7 @@
 Every test run uses its own temporary database and data cache, simulated air data (no internet needed)
 and no AI calls, so tests are fast, repeatable and never touch your real data or API keys.
 """
+
 import os
 import sys
 import tempfile
@@ -19,7 +20,6 @@ os.environ.setdefault("DEFAULT_CITY", "Bengaluru")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))  # so "import app" works from any folder
 
 import pytest  # noqa: E402
-
 from app import db  # noqa: E402
 from app.services import llm  # noqa: E402
 
@@ -34,9 +34,9 @@ def no_ai(monkeypatch):
 
 @pytest.fixture
 def client():
+    from app.main import app
     from fastapi.testclient import TestClient
 
-    from app.main import app
     return TestClient(app)
 
 
@@ -57,12 +57,14 @@ class FakeResponse:
 
     def raise_for_status(self):
         import httpx
+
         if self.status_code >= 400:
             raise httpx.HTTPStatusError("error", request=None, response=self)  # type: ignore[arg-type]
 
 
 def json_dumps(x):
     import json
+
     return json.dumps(x)
 
 
@@ -70,6 +72,7 @@ def json_dumps(x):
 def net(monkeypatch):
     """Fake internet: route each URL (by substring) to a canned answer. Unknown URLs fail like no connection."""
     import httpx
+
     routes = {"get": [], "post": []}
 
     def handler(kind):
@@ -79,6 +82,7 @@ def net(monkeypatch):
                 if key in u:
                     return resp(u, kwargs) if callable(resp) else resp
             raise httpx.ConnectError(f"no fake route for {u}")
+
         return call
 
     monkeypatch.setattr(httpx, "get", handler("get"))
@@ -90,6 +94,7 @@ def net(monkeypatch):
 
         def post(self, key, resp):
             routes["post"].append((key, resp))
+
     return Net()
 
 
@@ -97,6 +102,7 @@ def net(monkeypatch):
 def groq(monkeypatch, net):
     """AI switched ON with a fake Groq: queue the replies the model should give, in order."""
     from app.services import llm
+
     monkeypatch.setattr(llm, "GROQ_API_KEY", "test-key")
     monkeypatch.setattr(llm, "GEMINI_API_KEY", "")
     monkeypatch.setattr(llm, "available", lambda: bool(llm._active()))
@@ -110,6 +116,7 @@ def groq(monkeypatch, net):
         if isinstance(msg, FakeResponse):
             return msg
         return FakeResponse({"choices": [{"message": msg}]})
+
     net.post("api.groq.com", answer)
 
     class G:
@@ -121,4 +128,5 @@ def groq(monkeypatch, net):
             replies.append(FakeResponse(payload, status=status, headers=headers))
 
         requests = sent
+
     return G()

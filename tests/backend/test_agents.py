@@ -1,13 +1,23 @@
 """Unit tests for Multi-Agent Supervisor Tool Declarations and Offline Fallback."""
+
 from app.services import agents
 
 
 def test_tool_declarations_schema():
     # Verify mandatory tools exist with description and parameter schema
     expected_tools = [
-        "get_air_quality", "get_forecast", "find_clean_windows", "search_knowledge",
-        "get_family", "assess_member", "indoor_status", "size_purifier", "trip_impact",
-        "what_if_impact", "compare_routes", "community_reports",
+        "get_air_quality",
+        "get_forecast",
+        "find_clean_windows",
+        "search_knowledge",
+        "get_family",
+        "assess_member",
+        "indoor_status",
+        "size_purifier",
+        "trip_impact",
+        "what_if_impact",
+        "compare_routes",
+        "community_reports",
     ]
     for t in expected_tools:
         assert t in agents.TOOL_DECLS

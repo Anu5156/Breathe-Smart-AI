@@ -1,4 +1,5 @@
 """Forecast honesty: tested on unseen days, compared with a baseline, AQI consistent with live AQI."""
+
 from app.services import airdata, forecaster
 
 
@@ -21,5 +22,5 @@ def test_forecast_hours_have_valid_aqi_and_band():
 def test_clean_windows_do_not_overlap():
     w = forecaster.clean_windows(12.97, 77.59, duration=2)["best"]
     spans = sorted((x["start"], x["end"]) for x in w)
-    for (s1, e1), (s2, e2) in zip(spans, spans[1:]):
+    for (_s1, e1), (s2, _e2) in zip(spans, spans[1:], strict=False):
         assert e1 < s2

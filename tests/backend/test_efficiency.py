@@ -1,5 +1,7 @@
 """Unit tests for Resource Efficiency, Sub-millisecond RAG Retrieval, and Connection Pooling."""
+
 import time
+
 from app import db
 from app.services import rag
 

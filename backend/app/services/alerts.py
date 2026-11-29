@@ -1,4 +1,5 @@
 """Alert rule engine (J1-J15). Each rule: condition on computed state -> alert. Messages by LLM when available."""
+
 from datetime import datetime
 
 from .. import db
@@ -24,6 +25,7 @@ RULES = [
 
 
 def evaluate(lat, lon, use_llm=False):
+    """Check the J1-J15 alert rules for a location; optionally let the AI word the messages."""
     cur = airdata.current(lat, lon)
     fc = forecaster.forecast(lat, lon)
     an = forecaster.anomalies(lat, lon)
@@ -37,8 +39,16 @@ def evaluate(lat, lon, use_llm=False):
             return
         if use_llm and facts is not None:
             body = genai.alert_text(title, facts) or body
-        alerts.append({"code": code, "severity": sev, "title": title, "body": body, "audience": audience,
-                       "time": datetime.now().isoformat(timespec="minutes")})
+        alerts.append(
+            {
+                "code": code,
+                "severity": sev,
+                "title": title,
+                "body": body,
+                "audience": audience,
+                "time": datetime.now().isoformat(timespec="minutes"),
+            }
+        )
 
     if aqi > 200:
         add("J1", "warning", f"Air is {cur['band']['name']} (AQI {aqi})", cur["band"]["health"], facts={"aqi": aqi})
@@ -61,7 +71,9 @@ def evaluate(lat, lon, use_llm=False):
         add("J7", "warning", "Sudden pollution spike", "A local source may be nearby. Close windows.")
     school = [h for h in fc["hourly"][:36] if 7 <= int(h["time"][11:13]) <= 14 and (h["aqi"] or 0) > 300]
     if school:
-        add("J8", "warning", "School hours look Very poor", "Ask school for indoor activities; inhaler in bag.", "Meera")
+        add(
+            "J8", "warning", "School hours look Very poor", "Ask school for indoor activities; inhaler in bag.", "Meera"
+        )
     if aqi > 150:
         add("J9", "info", "Shift reminder", "Indoor break every 2 hours, fresh N95.", "Rahul")
     st = iot.latest(lat, lon)
@@ -76,7 +88,17 @@ def evaluate(lat, lon, use_llm=False):
         add("J13", "info", "Hotspot near Home", f"{hot} verified reports around your saved places.")
     if fc["smog"]["level"] != "low":
         when = fc["smog"]["very_poor"]["most_likely_start"]
-        add("J14", "warning", "Smog episode likely", f"Probability {int(fc['smog']['very_poor']['probability'] * 100)}% "
-            f"of 3+ hours Very poor from {str(when)[5:16]}.")
-    return {"alerts": alerts, "rules": [{"code": c, "name": n, "condition": d, "enabled": c in prefs.get("enabled", [])}
-                                        for c, n, d in RULES], "prefs": prefs}
+        add(
+            "J14",
+            "warning",
+            "Smog episode likely",
+            f"Probability {int(fc['smog']['very_poor']['probability'] * 100)}% "
+            f"of 3+ hours Very poor from {str(when)[5:16]}.",
+        )
+    return {
+        "alerts": alerts,
+        "rules": [
+            {"code": c, "name": n, "condition": d, "enabled": c in prefs.get("enabled", [])} for c, n, d in RULES
+        ],
+        "prefs": prefs,
+    }

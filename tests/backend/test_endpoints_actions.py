@@ -1,12 +1,12 @@
 """Actions a person takes in the app: settings, location, family edits, habits, devices, campaigns, admin, exports."""
-import pytest
 
+import pytest
 from app.services import routes
 
 
 def test_home_page_and_ai_status(client):
     assert "BreatheSmart" in client.get("/").text
-    assert client.get("/api/health/ai").json()["ok"] is False      # no key in tests -> clearly reported
+    assert client.get("/api/health/ai").json()["ok"] is False  # no key in tests -> clearly reported
 
 
 def test_settings_update_merges(client):
@@ -17,7 +17,9 @@ def test_settings_update_merges(client):
 
 
 def test_detect_location_saves_and_reads_air(client, monkeypatch):
-    monkeypatch.setattr(routes, "reverse_geocode", lambda la, lo: {"label": "Kiranagere, Harohalli", "city": "Harohalli"})
+    monkeypatch.setattr(
+        routes, "reverse_geocode", lambda la, lo: {"label": "Kiranagere, Harohalli", "city": "Harohalli"}
+    )
     r = client.post("/api/location/detect", json={"lat": 12.663, "lon": 77.454, "accuracy": 30})
     assert r.status_code == 200 and r.json()["aqi"] > 0
     assert abs(client.get("/api/settings").json()["location"]["lat"] - 12.663) < 1e-6
@@ -39,11 +41,13 @@ def test_coarse_location_privacy(client, monkeypatch):
 
 def test_ip_location_uses_forwarded_address(client, monkeypatch):
     from app.services import geoip
+
     seen = {}
 
     def fake(ip=None):
         seen["ip"] = ip
         return {"lat": 12.97, "lon": 77.59, "city": "Bengaluru", "source": "ip", "accuracy_m": 10000}
+
     monkeypatch.setattr(geoip, "locate_by_ip", fake)
     monkeypatch.setattr(routes, "reverse_geocode", lambda la, lo: None)
     r = client.post("/api/location/ip", headers={"x-forwarded-for": "49.207.1.2, 10.0.0.1"})
@@ -52,13 +56,16 @@ def test_ip_location_uses_forwarded_address(client, monkeypatch):
 
 def test_ip_location_failure_is_explained(client, monkeypatch):
     from app.services import geoip
+
     monkeypatch.setattr(geoip, "locate_by_ip", lambda ip=None: None)
     r = client.post("/api/location/ip")
     assert r.status_code == 503 and "Settings" in r.json()["detail"]
 
 
 def test_place_search(client, monkeypatch):
-    monkeypatch.setattr(routes, "geocode", lambda q, near=None: {"lat": 1, "lon": 2, "name": q} if q == "Mysuru" else None)
+    monkeypatch.setattr(
+        routes, "geocode", lambda q, near=None: {"lat": 1, "lon": 2, "name": q} if q == "Mysuru" else None
+    )
     assert client.get("/api/geocode", params={"q": "Mysuru"}).json()["name"] == "Mysuru"
     assert client.get("/api/geocode", params={"q": "nowhere"}).status_code == 404
 
@@ -122,6 +129,7 @@ def test_unknown_export_404(client):
 
 def test_news_and_hospitals_endpoints_offline(client, net):
     from app.services import emergency, news
+
     news._cache.clear()
     emergency._hcache.clear()
     assert client.get("/api/news?refresh=true").json()["items"] == []

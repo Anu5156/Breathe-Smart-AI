@@ -1,4 +1,5 @@
 """Unit tests for E8 Indoor Mass-Balance Dynamics, CADR Sizing, and Window Aeration."""
+
 import pytest
 from app.services import indoor
 
@@ -28,7 +29,7 @@ def test_window_plan_logic():
     hourly = [
         {"time": "2026-11-29T10:00", "pm25": 40},  # < min(indoor, 60) -> open
         {"time": "2026-11-29T11:00", "pm25": 90},  # < indoor but > 60 -> short
-        {"time": "2026-11-29T12:00", "pm25": 250}, # severe -> closed
+        {"time": "2026-11-29T12:00", "pm25": 250},  # severe -> closed
     ]
     plan = indoor.window_plan(hourly, indoor_pm25=100)
     assert plan["hours"][0]["action"] == "open"

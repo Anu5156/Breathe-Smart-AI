@@ -1,8 +1,8 @@
 """The AI client (Groq REST): text, JSON, tool calling, vision, error handling and failover."""
+
 import json
 
 import pytest
-
 from app.services import llm
 
 
@@ -21,14 +21,16 @@ def test_generate_json_mode_parses_and_asks_for_json(groq):
 
 
 def test_tool_calling_loop_runs_our_tools(groq):
-    groq.reply(None, tool_calls=[{"id": "c1", "type": "function",
-                                  "function": {"name": "get_air_quality", "arguments": "{}"}}])
+    groq.reply(
+        None, tool_calls=[{"id": "c1", "type": "function", "function": {"name": "get_air_quality", "arguments": "{}"}}]
+    )
     groq.reply("AQI is 120, moderate.")
     seen = []
 
     def executor(name, args):
         seen.append(name)
         return {"aqi": 120}
+
     text, calls = llm.run_tools("system", [], [{"name": "get_air_quality", "description": "x"}], executor)
     assert text == "AQI is 120, moderate."
     assert seen == ["get_air_quality"] and calls[0]["result"] == {"aqi": 120}
@@ -37,11 +39,14 @@ def test_tool_calling_loop_runs_our_tools(groq):
 
 
 def test_tool_errors_are_returned_to_the_model(groq):
-    groq.reply(None, tool_calls=[{"id": "c1", "type": "function", "function": {"name": "boom", "arguments": "bad json"}}])
+    groq.reply(
+        None, tool_calls=[{"id": "c1", "type": "function", "function": {"name": "boom", "arguments": "bad json"}}]
+    )
     groq.reply("Sorry, that tool failed.")
 
     def executor(name, args):
         raise RuntimeError("tool crashed")
+
     text, calls = llm.run_tools("system", [], [{"name": "boom"}], executor)
     assert "failed" in text and calls[0]["result"] == {"error": "tool crashed"}
 
@@ -58,7 +63,7 @@ def test_rejected_key_pauses_provider(groq):
     groq.fail(401, {"error": {"message": "Invalid API key"}})
     with pytest.raises(llm.LLMUnavailable):
         llm.generate("hi")
-    assert not llm.available()                     # circuit breaker: no more calls with a bad key
+    assert not llm.available()  # circuit breaker: no more calls with a bad key
     with pytest.raises(llm.LLMUnavailable, match="rejected recently"):
         llm.generate("hi again")
 
@@ -66,6 +71,7 @@ def test_rejected_key_pauses_provider(groq):
 def test_long_rate_limit_gives_up_quickly(groq):
     """Groq says 'retry in 30 s': we answer offline at once instead of making the user wait."""
     import time
+
     groq.fail(429, {"error": {"message": "rate limit"}}, retry_after=30)
     t0 = time.time()
     with pytest.raises(llm.LLMUnavailable, match="rate limit"):
