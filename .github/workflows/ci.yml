@@ -27,7 +27,10 @@ jobs:
           pip install ruff
 
       - name: Lint with Ruff
-        run: ruff check backend
+        run: ruff check backend tests
+
+      - name: Check formatting with Ruff
+        run: ruff format --check backend tests
 
       - name: Run backend tests with coverage (minimum 80%)
         env:
