@@ -114,24 +114,24 @@ flowchart TD
 
 ## 6. Evaluation Focus Areas
 
-### A. Code Quality (High Impact)
+### A. Code Quality
 - **Modular Architecture**: Clean separation of concerns between presentation (`frontend/src/`), REST routing (`app/main.py`), core domain logic (`app/services/`), and embedded knowledge (`app/kb/`).
 - **Pythonic Standards & Type Safety**: Strict adherence to PEP 8, configured type checking via `pyrightconfig.json`, comprehensive docstrings, and Pydantic v2 schemas for all request/response models.
 - **Maintainability**: Clean dependency inversion—service functions accept decoupled primitives and dictionaries, enabling individual units (`forecaster.py`, `airdata.py`, `alerts.py`) to be tested or swapped independently.
 
-### B. Security (High Impact)
+### B. Security
 - **Zero Client-Side Key Exposure**: API keys (`GEMINI_API_KEY`, `GROQ_API_KEY`, `WAQI_TOKEN`) are strictly confined to `backend/.env` and parsed server-side. No credentials or secrets are ever exposed to the client bundle.
 - **SQL Injection Prevention**: SQLite interactions across `app/db.py` use parameterized queries exclusively (`?` placeholders with parameter tuples), eliminating injection vulnerabilities.
 - **Circuit Breakers & Graceful Degradation**: External API calls use strict connection timeouts (5.0s connect, 25.0s read). If an LLM provider encounters auth errors or rate limits, a 15-minute cool-down breaker trips automatically, failing over to backup providers without crash loops.
 - **File Upload & Path Sanitization**: Image uploads for citizen reports are sanitized with UUIDs and validated for MIME types (`image/jpeg`, `image/png`, `image/webp`), preventing path traversal attacks.
 
-### C. Efficiency (High Impact)
+### C. Efficiency
 - **Lightweight REST LLM Client**: Built entirely on native HTTPX requests (`app/services/llm.py`) without bloated third-party AI SDKs, cutting memory footprint and cold-start latencies.
 - **Fast, Dependency-Free In-Memory RAG**: The knowledge-retrieval engine implements BM25 token-frequency scoring directly in Python, delivering sub-millisecond retrieval without requiring external vector databases or heavyweight embedding models.
 - **Low-Latency ML Inference**: Uses scikit-learn's histogram-based gradient boosting (`HistGradientBoostingRegressor`), offering order-of-magnitude faster inference and training than legacy tree ensembles.
 - **Intelligent Cache Warming**: Pre-warms atmospheric forecasts and local training datasets asynchronously on startup, ensuring initial user page loads render immediately.
 
-### D. Testing & Validation (High Impact)
+### D. Testing & Validation
 - **Deterministic Verification Suite**: Quick verification command tests imports, database tables, and service integrity without external dependencies:
   ```bash
   python -c "from app.services import agents, airdata, forecaster, llm; print('All core services functional!')"
@@ -139,13 +139,13 @@ flowchart TD
 - **Simulated Demonstration Mode (`FORCE_SIMULATED=1`)**: The platform includes a complete deterministic simulation engine. Setting `FORCE_SIMULATED=1` runs the full system with synthetic, realistic diurnal pollution curves, enabling comprehensive offline end-to-end evaluation with zero internet or API key requirements.
 - **Live Health Diagnostics**: The `/api/health/ai` endpoint provides real-time visibility into provider connectivity, model availability, and circuit-breaker status.
 
-### E. Accessibility (High Impact)
+### E. Accessibility
 - **Multilingual Support**: Real-time natural language synthesis and responses in English, Hindi (हिन्दी), and Kannada (ಕನ್ನಡ), with support for Tamil, Telugu, Marathi, and Bengali.
 - **Voice-Enabled Interface**: Integrated speech-to-text input and natural text-to-speech audio playback for users with visual impairments or limited literacy.
 - **Visual Contrast & Colorblind Ergonomics**: All 6 CPCB AQI bands combine distinct hex colors with redundant textual severity labels (*Good*, *Moderate*, *Severe*) and icon markers, ensuring complete clarity for colorblind users.
 - **Progressive Web App (PWA)**: Built with `vite-plugin-pwa` for responsive, touch-friendly mobile layouts, offline view caching, and keyboard focus accessibility.
 
-### F. Problem Statement Alignment (High Impact)
+### F. Problem Statement Alignment
 - Built specifically around the socio-economic and clinical realities of severe winter smog: protecting vulnerable demographics, timing safe outdoor windows, managing indoor HEPA filtration, avoiding high-exposure transit corridors, and empowering local communities with verified citizen reporting.
 
 ---
