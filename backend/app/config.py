@@ -4,12 +4,14 @@ from pathlib import Path
 from dotenv import dotenv_values, load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env", override=True)  # .env wins over any Windows environment variable
+TESTING = os.getenv("BREATHESMART_TESTING") == "1"  # set by the test suite: ignore your .env and its keys
+if not TESTING:
+    load_dotenv(BASE_DIR / ".env", override=True)  # .env wins over any Windows environment variable
 
 # On your computer, AI keys are read ONLY from backend/.env (never from Windows environment variables),
 # so deleting or commenting a key in .env really turns that AI service off.
 # On a hosting service (Render) there is no .env file: keys come from the service's environment settings.
-_HAS_ENV_FILE = (BASE_DIR / ".env").exists()
+_HAS_ENV_FILE = (BASE_DIR / ".env").exists() and not TESTING
 _ENV_FILE = dotenv_values(BASE_DIR / ".env") if _HAS_ENV_FILE else {
     k: os.environ.get(k, "") for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "WAQI_TOKEN")}
 GEMINI_API_KEY = (_ENV_FILE.get("GEMINI_API_KEY") or "").strip()
@@ -36,7 +38,8 @@ DEFAULT_LON = _num("DEFAULT_LON")
 DEFAULT_CITY = os.getenv("DEFAULT_CITY", "").strip()
 FORCE_SIMULATED = os.getenv("FORCE_SIMULATED", "0") == "1"
 
-DB_PATH = BASE_DIR / "breathesmart.db"
+# BREATHESMART_DB lets the test suite use a throw-away database instead of your real one
+DB_PATH = Path(os.getenv("BREATHESMART_DB") or BASE_DIR / "breathesmart.db")
 KB_DIR = Path(__file__).resolve().parent / "kb"
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)

@@ -1,9 +1,11 @@
 """Air quality + weather data: Open-Meteo (no key), CPCB AQI calculation, simulated fallback."""
 import math
+import os
 import pickle
 import threading
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import httpx
 import numpy as np
@@ -46,7 +48,7 @@ _locks: dict = {}
 CACHE_SECONDS = 1800          # data older than this is refreshed in the background
 RETRY_SIM_SECONDS = 300       # if the live download failed, try again every 5 minutes
 DISK_MAX_AGE = 6 * 3600       # saved data is reused after a restart for up to 6 hours
-CACHE_DIR = BASE_DIR / "cache"
+CACHE_DIR = Path(os.getenv("BREATHESMART_CACHE") or BASE_DIR / "cache")  # tests point this at a temp folder
 CACHE_DIR.mkdir(exist_ok=True)
 on_refresh: list = []         # callbacks(lat, lon) run after a background refresh (e.g. re-forecast)
 _refreshing: set = set()

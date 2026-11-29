@@ -132,24 +132,24 @@ flowchart TD
 - **Intelligent Cache Warming**: Pre-warms atmospheric forecasts and local training datasets asynchronously on startup, ensuring initial user page loads render immediately.
 
 ### D. Testing & Validation
-- **Automated Comprehensive Test Suite**: 37 unit and integration tests across 11 test modules covering all mathematical models, API endpoints, physics equations, security invariants, accessibility compliance, and ML algorithms:
+- **119 automated tests** (111 backend + 8 frontend), ~66% backend line coverage. Every run uses a temporary database and cache, simulated air data and no AI calls, so tests are fast (~15 s), repeatable and never touch your real data or keys.
   ```bash
-  # Run all 37 tests with verbose output and coverage
-  pytest -v --cov=app --cov-report=term-missing
+  # backend (from the project root, with backend\.venv active)
+  pytest --cov=backend/app --cov-report=term-missing
+  # frontend
+  cd frontend && npm test
   ```
-- **Modular Test Coverage**:
-  - `tests/test_airdata.py`: CPCB piecewise breakpoint calculations, pollutant sub-indices, and cigarette intake math.
-  - `tests/test_forecaster.py`: Lag/cyclical feature engineering and `IsolationForest` anomaly spike detection.
-  - `tests/test_indoor.py`: Single-zone mass-balance differential equations, CADR room sizing, and aeration scheduling.
-  - `tests/test_risk.py`: Pediatric, geriatric, and asthmatic risk models, cumulative dose integration, and N95 triggers.
-  - `tests/test_routes.py`: Haversine distance, OSRM profile routing, and spatial pollution exposure integration.
-  - `tests/test_impact.py`: Multimodal emission accounting, What-If lifestyle interventions, and green ledger audit.
-  - `tests/test_agents.py`: Supervisor tool declaration schemas and deterministic offline fallback execution.
-  - `tests/test_alerts.py`: Complete J1–J15 dynamic rules engine validation.
-  - `tests/test_security.py`: SQL injection parameterization validation, zero-secret repository audit, circuit-breaker isolation, and path traversal protection.
-  - `tests/test_accessibility.py`: WCAG 2.1 AA compliance (1.4.1 non-color reliance, redundant labels, 7-language registry, screen-reader readiness).
-  - `tests/test_efficiency.py`: Sub-50ms BM25 in-memory RAG retrieval latency and connection pool cleanup.
-  - `tests/test_api.py`: FastAPI `TestClient` integration for all primary REST endpoints (`/api/health/ai`, `/api/alerts`, `/api/indoor/purifier`, `/api/smartcity`).
+- **What is covered** (`backend/tests/`):
+  - `test_cpcb_aqi.py`, `test_airdata.py`: CPCB breakpoints, sub-indices, 24 h / 8 h averaging (an ozone spike does not decide the AQI alone).
+  - `test_predictions.py`, `test_forecaster.py`: forecast reports honest metrics against a baseline, back-test present, valid AQI bands, non-overlapping clean windows, anomaly detection.
+  - `test_family.py`, `test_risk.py`: misspelled conditions ("Astama"), zero outdoor hours, child-with-asthma risk, full 14-day exposure history, add/remove member (404 when already removed).
+  - `test_news.py`: only weather/air headlines kept ("Sensex heats up" rejected), local-first ranking, duplicates removed.
+  - `test_geocode.py`: nearest same-name town chosen (Harohalli, Ramanagara vs Mysuru), alternatives offered.
+  - `test_emergency.py`: 112/108 and danger signs always present, hospital list parsing and offline message.
+  - `test_ai_fallback.py`: pages answer instantly without the AI and receive the AI version later; tutor uses live weather.
+  - `test_endpoints.py`, `test_api.py`: every main GET/POST endpoint, chat, offline route comparison, photo report + verification.
+  - `test_security.py`, `test_accessibility.py`, `test_efficiency.py`, `test_indoor.py`, `test_impact.py`, `test_alerts.py`, `test_agents.py`, `test_routes.py`.
+- **Frontend** (`frontend/src/api.test.js`, Vitest): AQI band mapping, formatting helpers, API error messages.
 - **Continuous Integration (CI)**: Automated GitHub Actions pipeline (`.github/workflows/ci.yml`) runs Ruff linting and the full test suite with coverage reporting on every commit.
 - **Simulated Demonstration Mode (`FORCE_SIMULATED=1`)**: Complete deterministic offline simulation engine enabling full functionality without internet or external API keys.
 - **Live Health Diagnostics**: The `/api/health/ai` endpoint provides real-time visibility into provider connectivity, model availability, and circuit-breaker status.
