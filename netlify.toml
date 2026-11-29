@@ -1,0 +1,27 @@
+# Netlify: builds the React app from frontend/ and forwards API calls to the backend on Render,
+# so the website and the API share one address (needed for location access and simple links).
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://breathesmart-api.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/uploads/*"
+  to = "https://breathesmart-api.onrender.com/uploads/:splat"
+  status = 200
+  force = true
+
+# every page of the app is served by index.html (React handles the route)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

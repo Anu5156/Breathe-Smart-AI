@@ -14,7 +14,24 @@ function save(path, d) {
   try { const v = JSON.stringify(d); if (v.length < 300000) localStorage.setItem(SAVED + path, v) } catch { /* storage full or blocked */ }
 }
 
-export async function api(path, { method = 'GET', body, form } = {}) {
+// Online (Netlify + Render free plan) the backend sleeps when idle and takes up to a minute to wake.
+const HOSTED = typeof location !== 'undefined' && !/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+export async function api(path, opts = {}, attempt = 0) {
+  try {
+    return await call(path, opts)
+  } catch (e) {
+    // while the hosted server is waking up, quietly try again (GET only, up to ~75 s)
+    if (HOSTED && e.waking && (opts.method || 'GET') === 'GET' && attempt < 5) {
+      await sleep(15000)
+      return api(path, opts, attempt + 1)
+    }
+    throw e
+  }
+}
+
+async function call(path, { method = 'GET', body, form } = {}) {
   const opts = { method, headers: {} }
   if (form) opts.body = form
   else if (body !== undefined) {
@@ -33,7 +50,11 @@ export async function api(path, { method = 'GET', body, form } = {}) {
     try { const j = await res.json(); isJson = true; msg = j.detail || msg } catch { /* not JSON */ }
     // the dev/preview server answers 500/502/504 with no JSON when the backend is not running
     if (!isJson && [500, 502, 503, 504].includes(res.status)) {
-      msg = 'Cannot reach the BreatheSmart server. Start the backend: in the backend folder run .venv\\Scripts\\Activate.ps1 then python -m uvicorn app.main:app --port 8000'
+      const err = new Error(HOSTED
+        ? 'The server is waking up (free hosting sleeps when idle). This takes up to a minute; please wait or try again.'
+        : 'Cannot reach the BreatheSmart server. Start the backend: in the backend folder run .venv\\Scripts\\Activate.ps1 then python -m uvicorn app.main:app --port 8000')
+      err.waking = true
+      throw err
     }
     throw new Error(msg)
   }

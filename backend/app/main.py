@@ -136,6 +136,12 @@ def home():
 </ul></body>""")
 
 
+@app.get("/api/ping")
+def ping():
+    """Instant check used by the hosting service to see that the server is up."""
+    return {"ok": True}
+
+
 @app.get("/api/health")
 def health():
     lat, lon = loc()
@@ -205,7 +211,9 @@ def detect_location(body: dict = Body(...)):
 def detect_by_ip(request: Request):
     """Backup when the browser can't share a precise position: city-level location from the connection."""
     from .services.geoip import locate_by_ip
-    client = request.client.host if request.client else None
+    # behind Netlify / Render the visitor's address is in these headers, not in the connection itself
+    fwd = request.headers.get("x-nf-client-connection-ip") or (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    client = fwd or (request.client.host if request.client else None)
     is_local = not client or client.startswith(("127.", "10.", "192.168.", "172.")) or client in ("::1", "localhost", "testclient")
     found = locate_by_ip(None if is_local else client)
     if not found:

@@ -6,9 +6,12 @@ from dotenv import dotenv_values, load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env", override=True)  # .env wins over any Windows environment variable
 
-# AI keys are read ONLY from backend/.env (never from Windows environment variables),
+# On your computer, AI keys are read ONLY from backend/.env (never from Windows environment variables),
 # so deleting or commenting a key in .env really turns that AI service off.
-_ENV_FILE = dotenv_values(BASE_DIR / ".env")
+# On a hosting service (Render) there is no .env file: keys come from the service's environment settings.
+_HAS_ENV_FILE = (BASE_DIR / ".env").exists()
+_ENV_FILE = dotenv_values(BASE_DIR / ".env") if _HAS_ENV_FILE else {
+    k: os.environ.get(k, "") for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "WAQI_TOKEN")}
 GEMINI_API_KEY = (_ENV_FILE.get("GEMINI_API_KEY") or "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 # Backup AI provider (free key: https://console.groq.com/keys). Used automatically if Gemini fails.

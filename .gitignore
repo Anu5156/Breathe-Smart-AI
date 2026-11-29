@@ -36,3 +36,6 @@ backend/cache/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Netlify local settings
+.netlify
