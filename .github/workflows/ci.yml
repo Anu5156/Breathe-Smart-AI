@@ -56,7 +56,7 @@ jobs:
 
       - name: Run frontend tests (Vitest + Testing Library)
         working-directory: frontend
-        run: npm test
+        run: npx vitest run
 
       - name: Build frontend
         working-directory: frontend
