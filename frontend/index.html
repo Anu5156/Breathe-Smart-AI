@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#18222E" />
+    <meta name="description" content="BreatheSmart AI helps families plan around winter smog: forecasts, family protection, indoor air and low-emission routines." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- fonts load in the background: text shows at once in the system font, then swaps -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" /></noscript>
+    <style>
+      /* Splash: plain HTML + CSS so it paints instantly, before any JavaScript. React replaces it on start. */
+      html, body { margin: 0; background: #EDF0F2; }
+      .splash { min-height: 100vh; display: grid; place-items: center; font-family: 'Segoe UI', system-ui, sans-serif; color: #18222E; }
+      .splash-in { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 24px; width: min(440px, 100%); }
+      .breath { position: relative; width: 96px; height: 96px; display: grid; place-items: center; }
+      .breath::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--b, #9CC3E6);
+        opacity: .28; animation: breathe 4s ease-in-out infinite; }
+      .breath img { position: relative; width: 56px; height: 56px; }
+      @keyframes breathe { 0%, 100% { transform: scale(.72); } 45% { transform: scale(1.12); } 55% { transform: scale(1.12); } }
+      .splash h1 { margin: 6px 0 0; font-size: 26px; letter-spacing: -.01em; }
+      .splash .last { font-size: 15px; display: none; }
+      .splash .last b { font-size: 22px; }
+      .splash .msg { margin: 0; color: #4A5663; font-size: 14px; }
+      @media (prefers-reduced-motion: reduce) { .breath::before { animation: none; transform: scale(1); } }
+    </style>
+    <title>BreatheSmart AI</title>
+  </head>
+  <body>
+    <div id="root">
+      <div class="splash" role="status" aria-live="polite">
+        <div class="splash-in">
+          <div class="breath"><img src="/icon.svg" alt="" /></div>
+          <h1>BreatheSmart</h1>
+          <div class="last" id="splash-last"></div>
+          <p class="msg">Breathe in… getting the air at your location</p>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Show the last saved reading straight away, coloured by its AQI band
+      try {
+        var d = JSON.parse(localStorage.getItem('bs-c:/api/air/now') || localStorage.getItem('bs-c:/api/air/current') || 'null')
+        if (d && d.aqi) {
+          var el = document.getElementById('splash-last')
+          el.innerHTML = 'Last reading: <b>AQI ' + d.aqi + '</b> · ' + (d.band && d.band.name || '')
+          el.style.display = 'block'
+          if (d.band && d.band.color) document.querySelector('.breath').style.setProperty('--b', d.band.color)
+        }
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

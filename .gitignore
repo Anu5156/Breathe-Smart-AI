@@ -1,0 +1,38 @@
+# Environments and secrets
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+*.env
+*.env.*
+.env
+
+# Virtual environments
+backend/.venv/
+.venv/
+venv/
+env/
+
+# Dependencies and builds
+frontend/node_modules/
+frontend/dist/
+
+# Databases and user uploads
+backend/breathesmart.db
+backend/breathesmart.db-journal
+backend/breathesmart.db-wal
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Python cache & compiler files
+__pycache__/
+*.py[cod]
+*$py.class
+backend/cache/
+.ruff_cache/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

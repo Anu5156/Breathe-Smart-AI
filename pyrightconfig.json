@@ -1,0 +1,21 @@
+{
+  "//": "Type-checker settings for Antigravity / VS Code (Pylance). pandas and sqlite results are dynamically typed, so the rules below raise false alarms on working code; real-bug rules (undefined names, unbound variables, bad imports, syntax) stay on.",
+  "include": [
+    "backend",
+    "iot"
+  ],
+  "venvPath": "backend",
+  "venv": ".venv",
+  "extraPaths": [
+    "backend"
+  ],
+  "typeCheckingMode": "standard",
+  "reportOptionalSubscript": "none",
+  "reportOptionalOperand": "none",
+  "reportAttributeAccessIssue": "none",
+  "reportOperatorIssue": "none",
+  "reportCallIssue": "none",
+  "reportArgumentType": "none",
+  "reportIndexIssue": "none",
+  "reportAssignmentType": "none"
+}
