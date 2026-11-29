@@ -391,7 +391,7 @@ breathesmart-ai/
 │   ├── index.html             # App shell & splash screen
 │   ├── src/
 │   │   ├── pages/             # 11 pages (Dashboard, Weather, Assistant, Family, Indoor, Planner, MapPage, Impact, Community, Predictions, Settings)
-│   │   ├── components/        # Shared UI & map components (ui.jsx, MapBits.jsx, GoogleMapView.jsx)
+│   │   ├── components/        # Shared UI & map components (ui.jsx, MapBits.jsx)
 │   │   ├── api.js             # API client, localStorage cache, Render wake-retry logic
 │   │   ├── i18n.js            # English, Hindi, and Kannada translations
 │   │   ├── App.jsx            # Layout, navigation, location detection
@@ -409,7 +409,6 @@ breathesmart-ai/
 │   ├── esp32_air_sensor/      # ESP32 firmware (PMS5003, MH-Z19B, DHT22)
 │   └── simulator.py           # 4-room simulated sensor telemetry
 ├── .github/workflows/ci.yml   # CI: Ruff lint/format, pytest (>=80% cov), ESLint, Vitest, Vite build
-├── conftest.py                # Root-level pytest Python path setup
 ├── netlify.toml               # Frontend build & /api proxy to Render
 ├── render.yaml                # Backend service configuration on Render
 ├── pyproject.toml             # Project metadata, pytest & coverage settings
